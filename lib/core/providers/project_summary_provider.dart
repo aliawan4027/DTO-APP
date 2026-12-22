@@ -308,19 +308,21 @@ ProjectSummary _calculateProjectSummary({
   final selectedRates = <String, double>{
     for (final key in CostMatrix.rateKeys) key: selectedBand.rate(key),
   };
+  selectedRates['processingCost'] =
+      projectRates?['processing'] ?? rates.processing;
+  selectedRates['zp'] = SteelRates.coat1RatePerTonne;
+  selectedRates['hdg'] = SteelRates.singleDipGalvRatePerTonne;
+  selectedRates['threeCoat'] = SteelRates.coat3RatePerTonne;
 
   // Rate changes from the admin cost matrix are applied to steel rows live.
   steelCost = 0;
   steelTotal = 0;
   final matrixProjectRates = <String, double>{
     ...?projectRates,
-    'processing': selectedBand.rate('processingCost'),
+    'processing': selectedRates['processingCost']!,
     'indirect': selectedBand.rate('indirectCost'),
     'fabricationRate': selectedBand.rate('fabricationCost'),
     'hrsRate': selectedBand.rate('hrsRate'),
-    'zpRate': selectedBand.rate('zp'),
-    'hdgRate': selectedBand.rate('hdg'),
-    'threeCoatRate': selectedBand.rate('threeCoat'),
     'fireRatingRate': selectedBand.rate('fireRating'),
     'installationCost': selectedBand.rate('installationCost'),
     'installationMarginRate': selectedBand.rate('installationMargins'),

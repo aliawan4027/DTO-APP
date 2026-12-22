@@ -122,7 +122,7 @@ class ExportReportData {
 
     final baseRates = <String, double>{
       'weldAllowance': project.weldAllowanceMultiplier ?? 1.15,
-      'processing': project.processingRate ?? 350.0,
+      'processing': project.processingRate ?? steelRates.processing,
       'totalHrs': project.totalHrsMultiplier ?? 20.0,
       'indirect': project.indirectCostRate ?? 450.0,
       'installationCost': project.installationCostRate ?? 0.0,
@@ -149,13 +149,9 @@ class ExportReportData {
     final selectedBand = costMatrix.bandFor(preliminaryMass);
     final steelProjectRates = <String, double>{
       ...baseRates,
-      'processing': selectedBand.rate('processingCost'),
       'indirect': selectedBand.rate('indirectCost'),
       'fabricationRate': selectedBand.rate('fabricationCost'),
       'hrsRate': selectedBand.rate('hrsRate'),
-      'zpRate': selectedBand.rate('zp'),
-      'hdgRate': selectedBand.rate('hdg'),
-      'threeCoatRate': selectedBand.rate('threeCoat'),
       'fireRatingRate': selectedBand.rate('fireRating'),
       'installationCost': selectedBand.rate('installationCost'),
       'installationMarginRate': selectedBand.rate('installationMargins'),

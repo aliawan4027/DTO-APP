@@ -100,10 +100,7 @@ class ExportExcelButton extends ConsumerWidget {
         if (costMatrix != null) {
           final band = costMatrix.bandFor(projectMass);
           projectRates.addAll({
-            'processing': band.rate('processingCost'),
             'indirect': band.rate('indirectCost'),
-            'zpRate': band.rate('zp'),
-            'threeCoatRate': band.rate('threeCoat'),
             'fireRatingRate': band.rate('fireRating'),
             'installationCost': band.rate('installationCost'),
           });
@@ -196,7 +193,6 @@ class ExportExcelButton extends ConsumerWidget {
         'PROCESSING Cost',
         'Man Hours',
         'Feb/Cost',
-        'Rolling/Precambering Cost',
         '1 COAT',
         '2 COAT',
         '3 COAT',
@@ -292,7 +288,6 @@ class ExportExcelButton extends ConsumerWidget {
           _formatCurrency(calculated.processingCost),
           _formatNumber(calculated.totalHours),
           _formatCurrency(calculated.fabricationCost),
-          _formatCurrency(calculated.rollingCost),
           _formatCurrency(calculated.coat1),
           _formatCurrency(calculated.coat2),
           _formatCurrency(calculated.coat3),

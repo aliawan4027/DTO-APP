@@ -371,10 +371,6 @@ class _RowCardState extends ConsumerState<RowCard> {
                                         .needsHints[r'FABRICATION COST $'],
                                   ),
                                   CalculatedCell(
-                                    label: 'Rolling / Precambering',
-                                    value: calculated.rollingCost,
-                                  ),
-                                  CalculatedCell(
                                     label: '1 COAT',
                                     value: calculated.coat1,
                                     hint: calculated.needsHints['1 COAT'],

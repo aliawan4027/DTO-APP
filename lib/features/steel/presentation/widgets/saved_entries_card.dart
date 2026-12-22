@@ -66,13 +66,9 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
         if (summary != null) {
           projectRates = {
             ...?projectRates,
-            'processing': summary.matrixRates['processingCost'] ?? 0,
             'indirect': summary.matrixRates['indirectCost'] ?? 0,
             'fabricationRate': summary.matrixRates['fabricationCost'] ?? 0,
             'hrsRate': summary.matrixRates['hrsRate'] ?? 0,
-            'zpRate': summary.matrixRates['zp'] ?? 0,
-            'hdgRate': summary.matrixRates['hdg'] ?? 0,
-            'threeCoatRate': summary.matrixRates['threeCoat'] ?? 0,
             'fireRatingRate': summary.matrixRates['fireRating'] ?? 0,
             'installationCost': summary.matrixRates['installationCost'] ?? 0,
             'installationMarginRate':
@@ -214,7 +210,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       ('Process', 65.0),
       ('Man\nHrs', 50.0),
       ('Feb/\nCost', 65.0),
-      ('Rolling /\nPrecambering', 65.0),
       ('Coat1', 60.0),
       ('Coat2', 60.0),
       ('Coat3', 60.0),
@@ -610,7 +605,7 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
     double tSLen = 0, tKgM = 0, tAreaM = 0, tMass = 0;
     double tSurfArea = 0, tMassInclW = 0, tLM = 0;
     double tMatCost = 0, tBolts = 0, tProcess = 0, tHrs = 0;
-    double tFabric = 0, tRolling = 0, tCoat1 = 0, tCoat2 = 0, tCoat3 = 0;
+    double tFabric = 0, tCoat1 = 0, tCoat2 = 0, tCoat3 = 0;
     double tGalv = 0, tIndirect = 0, tCost = 0;
 
     for (final row in rows) {
@@ -640,7 +635,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       if (c.totalHours is num) tHrs += (c.totalHours as num).toDouble();
       if (c.fabricationCost is num)
         tFabric += (c.fabricationCost as num).toDouble();
-      if (c.rollingCost is num) tRolling += (c.rollingCost as num).toDouble();
       if (c.coat1 is num) tCoat1 += (c.coat1 as num).toDouble();
       if (c.coat2 is num) tCoat2 += (c.coat2 as num).toDouble();
       if (c.coat3 is num) tCoat3 += (c.coat3 as num).toDouble();
@@ -682,7 +676,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
           _buildTotalCell('\$${tProcess.toStringAsFixed(0)}', 65.0, ts),
           _buildTotalCell(tHrs.toStringAsFixed(2), 50.0, ts),
           _buildTotalCell('\$${tFabric.toStringAsFixed(0)}', 65.0, ts),
-          _buildTotalCell('\$${tRolling.toStringAsFixed(0)}', 65.0, ts),
           _buildTotalCell('\$${tCoat1.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('\$${tCoat2.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('\$${tCoat3.toStringAsFixed(0)}', 60.0, ts),
@@ -731,7 +724,7 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
     double gtSLen = 0, gtKgM = 0, gtAreaM = 0, gtMass = 0;
     double gtSurfArea = 0, gtMassInclW = 0, gtLM = 0;
     double gtMatCost = 0, gtBolts = 0, gtProcess = 0, gtHrs = 0;
-    double gtFabric = 0, gtRolling = 0, gtCoat1 = 0, gtCoat2 = 0, gtCoat3 = 0;
+    double gtFabric = 0, gtCoat1 = 0, gtCoat2 = 0, gtCoat3 = 0;
     double gtGalv = 0, gtIndirect = 0, gtCost = 0;
 
     for (final row in allRows) {
@@ -761,7 +754,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       if (c.totalHours is num) gtHrs += (c.totalHours as num).toDouble();
       if (c.fabricationCost is num)
         gtFabric += (c.fabricationCost as num).toDouble();
-      if (c.rollingCost is num) gtRolling += (c.rollingCost as num).toDouble();
       if (c.coat1 is num) gtCoat1 += (c.coat1 as num).toDouble();
       if (c.coat2 is num) gtCoat2 += (c.coat2 as num).toDouble();
       if (c.coat3 is num) gtCoat3 += (c.coat3 as num).toDouble();
@@ -846,9 +838,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
                   DataColumn(label: Text('Processing', style: hStyle)),
                   DataColumn(label: Text('Man Hours', style: hStyle)),
                   DataColumn(label: Text('Feb/Cost', style: hStyle)),
-                  DataColumn(
-                    label: Text('Rolling/Precambering', style: hStyle),
-                  ),
                   DataColumn(label: Text('1 Coat', style: hStyle)),
                   DataColumn(label: Text('2 Coat', style: hStyle)),
                   DataColumn(label: Text('3 Coat', style: hStyle)),
@@ -894,12 +883,6 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
                       DataCell(Text(gtHrs.toStringAsFixed(2), style: vStyle)),
                       DataCell(
                         Text('\$${gtFabric.toStringAsFixed(0)}', style: vStyle),
-                      ),
-                      DataCell(
-                        Text(
-                          '\$${gtRolling.toStringAsFixed(0)}',
-                          style: vStyle,
-                        ),
                       ),
                       DataCell(
                         Text('\$${gtCoat1.toStringAsFixed(0)}', style: vStyle),

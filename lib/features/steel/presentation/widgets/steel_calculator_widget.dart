@@ -216,13 +216,9 @@ class SteelCalculatorWidget extends ConsumerWidget {
         if (summary != null) {
           projectRates = {
             ...?projectRates,
-            'processing': summary.matrixRates['processingCost'] ?? 0,
             'indirect': summary.matrixRates['indirectCost'] ?? 0,
             'fabricationRate': summary.matrixRates['fabricationCost'] ?? 0,
             'hrsRate': summary.matrixRates['hrsRate'] ?? 0,
-            'zpRate': summary.matrixRates['zp'] ?? 0,
-            'hdgRate': summary.matrixRates['hdg'] ?? 0,
-            'threeCoatRate': summary.matrixRates['threeCoat'] ?? 0,
             'fireRatingRate': summary.matrixRates['fireRating'] ?? 0,
             'installationCost': summary.matrixRates['installationCost'] ?? 0,
             'installationMarginRate':

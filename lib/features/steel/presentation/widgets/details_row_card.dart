@@ -453,7 +453,6 @@ class _DetailsRowCardState extends ConsumerState<DetailsRowCard> {
       ('PROCESSING Cost', calculated.processingCost),
       ('Man Hours', calculated.totalHours),
       ('Feb/Cost', calculated.fabricationCost),
-      ('Rolling/Precambering Cost', calculated.rollingCost),
       ('1 COAT', calculated.coat1),
       ('2 COAT', calculated.coat2),
       ('3 COAT', calculated.coat3),

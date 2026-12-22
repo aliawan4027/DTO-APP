@@ -123,22 +123,22 @@ class SteelCalculator {
     final fabricationCost = totalHours * labourRatePerHour;
 
     final coat1Cost = treatment == '1'
-        ? (projectRates?['zpRate'] ?? rates.coat1) * massIncW
+        ? SteelRates.coat1RatePerTonne * massIncW
         : 0;
 
     final coat2Cost = treatment == '2'
-        ? (projectRates?['twoCoatRate'] ?? rates.coat2) * massIncW
+        ? SteelRates.coat2RatePerTonne * massIncW
         : 0;
 
     final coat3Cost = treatment == '3'
-        ? (projectRates?['threeCoatRate'] ?? rates.coat3) * massIncW
+        ? SteelRates.coat3RatePerTonne * massIncW
         : 0;
 
     double galvCost = 0;
     if (treatment == 'g' || treatment == 'd') {
       final galvanizingRate = unitLength >= 9.5
-          ? rates.galvLong
-          : rates.galvShort;
+          ? SteelRates.doubleDipGalvRatePerTonne
+          : SteelRates.singleDipGalvRatePerTonne;
       galvCost = massIncW * galvanizingRate;
     } else if (treatment == 'f') {
       galvCost = massIncW * (projectRates?['fireRatingRate'] ?? 0);

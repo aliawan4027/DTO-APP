@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../domain/steel/cost_matrix.dart';
 import '../../../../domain/steel/project_summary_calculator.dart';
 import '../../../../domain/steel/steel_row.dart';
+import '../../../../domain/steel/steel_rates.dart';
 
 class CostMatrixVariablesPanel extends ConsumerWidget {
   final String projectKey;
@@ -50,6 +51,16 @@ class CostMatrixVariablesPanel extends ConsumerWidget {
                 ? '${(summary.matrixRates[key] ?? 0).ceil()}%'
                 : _money(summary.matrixRates[key] ?? 0),
           ),
+        _value(
+          context,
+          'SURFACE TREATMENT (TWO COAT SYSTEM)',
+          _money(SteelRates.coat2RatePerTonne),
+        ),
+        _value(
+          context,
+          'DOUBLE DIP GALV',
+          _money(SteelRates.doubleDipGalvRatePerTonne),
+        ),
         _value(
           context,
           'GRAND TOTAL',

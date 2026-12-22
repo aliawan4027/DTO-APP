@@ -693,11 +693,6 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
         const Color(0xFF3F51B5),
       ), // Indigo
       (
-        'Rolling / Precambering',
-        _formatCurrency(calculated.rollingCost),
-        const Color(0xFF795548),
-      ),
-      (
         '1 Coat',
         _formatCurrency(calculated.coat1),
         const Color(0xFF8BC34A),

@@ -1,5 +1,11 @@
 /// Steel rates per project (merged over global defaults)
 class SteelRates {
+  static const coat1RatePerTonne = 750.0;
+  static const coat2RatePerTonne = 1200.0;
+  static const coat3RatePerTonne = 3600.0;
+  static const singleDipGalvRatePerTonne = 1550.0;
+  static const doubleDipGalvRatePerTonne = 2325.0;
+
   final double weldAllowance;
   final double bolts;
   final double processing;
@@ -34,11 +40,11 @@ class SteelRates {
     this.processing = 350,
     this.fabricationHours = 20,
     this.fabricationRate = 100,
-    this.coat1 = 750,
-    this.coat2 = 1550,
-    this.coat3 = 3600,
-    this.galvShort = 1550,
-    this.galvLong = 2325,
+    this.coat1 = coat1RatePerTonne,
+    this.coat2 = coat2RatePerTonne,
+    this.coat3 = coat3RatePerTonne,
+    this.galvShort = singleDipGalvRatePerTonne,
+    this.galvLong = doubleDipGalvRatePerTonne,
     this.indirect = 450,
     this.loadSize = 8,
     this.delivery = 1500,
@@ -94,11 +100,11 @@ class SteelRates {
     processing: (map['processing'] as num?)?.toDouble() ?? 350,
     fabricationHours: (map['fabricationHours'] as num?)?.toDouble() ?? 20,
     fabricationRate: (map['fabricationRate'] as num?)?.toDouble() ?? 100,
-    coat1: (map['coat1'] as num?)?.toDouble() ?? 750,
-    coat2: (map['coat2'] as num?)?.toDouble() ?? 1550,
-    coat3: (map['coat3'] as num?)?.toDouble() ?? 3600,
-    galvShort: (map['galvShort'] as num?)?.toDouble() ?? 1550,
-    galvLong: (map['galvLong'] as num?)?.toDouble() ?? 2325,
+    coat1: coat1RatePerTonne,
+    coat2: coat2RatePerTonne,
+    coat3: coat3RatePerTonne,
+    galvShort: singleDipGalvRatePerTonne,
+    galvLong: doubleDipGalvRatePerTonne,
     indirect: (map['indirect'] as num?)?.toDouble() ?? 450,
     loadSize: (map['loadSize'] as num?)?.toDouble() ?? 8,
     delivery: (map['delivery'] as num?)?.toDouble() ?? 1500,
