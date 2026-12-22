@@ -1,0 +1,798 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/widgets/app_shell.dart';
+import '../../../core/widgets/shared_sidebar_items.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/responsive.dart';
+import '../../../core/providers/additional_item_providers.dart';
+import '../../../data/models/activity_log.dart';
+import '../../../core/providers/activity_log_provider.dart';
+import '../../../data/models/project.dart';
+import '../../../core/providers/project_provider.dart';
+import '../../dashboard/widgets/project_live_summary_card.dart';
+import '../../steel/presentation/widgets/project_selector.dart';
+import '../../../domain/additional_item/cost_category.dart';
+import '../../../domain/additional_item/cost_item.dart';
+import '../../../domain/additional_item/additional_item_row.dart';
+import 'widgets/cost_category_card.dart';
+
+/// New Additional Costs Screen with 5 Cost Category Cards
+class AdditionalCostsScreen extends ConsumerStatefulWidget {
+  final String? initialProjectKey;
+
+  const AdditionalCostsScreen({super.key, this.initialProjectKey});
+
+  @override
+  ConsumerState<AdditionalCostsScreen> createState() =>
+      _AdditionalCostsScreenState();
+}
+
+class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
+  String? _selectedProjectKey;
+  late List<CostCategory> _categories;
+  List<AdditionalItemRow> _unsavedRows = [];
+  bool _hasLocalEdits = false;
+  String? _hydratedProjectKey;
+  String? _hydratedRowsSignature;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedProjectKey = widget.initialProjectKey;
+    _initializeCategories();
+  }
+
+  void _initializeCategories() {
+    _categories = List.generate(5, (index) {
+      final categoryNumber = index + 1;
+      final categoryNames = [
+        'INDIRECT COSTS',
+        'HOT ROLLED STEEL SUPPLY',
+        'ADDITIONAL SCOPE ITEMS',
+        'SITE INSTALLATION',
+        'COLD ROLLED STEEL SUPPLY',
+      ];
+
+      return CostCategory(
+        id: 'cat_$categoryNumber',
+        categoryNumber: categoryNumber,
+        categoryName: categoryNames[index],
+        categoryColor: _getCategoryColorHex(categoryNumber),
+        items: CostCategory.getDefaultItems(categoryNumber),
+        margin: 0,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+    });
+  }
+
+  String _getCategoryColorHex(int categoryNumber) {
+    switch (categoryNumber) {
+      case 1:
+        return '#EF4444'; // Red
+      case 2:
+        return '#3B82F6'; // Blue
+      case 3:
+        return '#F97316'; // Orange
+      case 4:
+        return '#22C55E'; // Green
+      case 5:
+        return '#A855F7'; // Purple
+      default:
+        return '#1e3a8a';
+    }
+  }
+
+  void _updateCategory(CostCategory updatedCategory) {
+    setState(() {
+      final index = _categories.indexWhere((c) => c.id == updatedCategory.id);
+      if (index >= 0) {
+        _categories[index] = updatedCategory;
+      }
+      _hasLocalEdits = true;
+    });
+    // Update unsaved rows for Live Summary
+    _updateUnsavedRows();
+  }
+
+  Future<void> _refreshSavedData() async {
+    if (_hasLocalEdits) {
+      final discardEdits = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Reload saved additional items?'),
+          content: const Text(
+            'This will discard the unsaved changes on this page.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Reload'),
+            ),
+          ],
+        ),
+      );
+      if (discardEdits != true || !mounted) return;
+    }
+
+    final projectKey = _selectedProjectKey;
+    setState(() {
+      _initializeCategories();
+      _unsavedRows.clear();
+      _hasLocalEdits = false;
+      _hydratedProjectKey = null;
+      _hydratedRowsSignature = null;
+    });
+    ref.invalidate(watchProjectsProvider);
+    if (projectKey != null) {
+      ref.invalidate(additionalItemRowsProvider(projectKey));
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Additional item data refreshed.')),
+    );
+  }
+
+  void _deleteItem(dynamic item) {
+    // Handle item deletion if needed
+  }
+
+  double _getGrandTotal() {
+    return _categories.fold(0, (sum, category) => sum + category.subtotal);
+  }
+
+  /// Convert categories to AdditionalItemRow format for Firebase
+  List<AdditionalItemRow> _categoriesToRows({String? entryId}) {
+    final batchEntryId =
+        entryId ?? DateTime.now().millisecondsSinceEpoch.toString();
+    List<AdditionalItemRow> rows = [];
+    for (final category in _categories) {
+      for (final item in category.items) {
+        if (item.quantity > 0 || item.cost > 0) {
+          rows.add(
+            AdditionalItemRow(
+              id: item.id,
+              projectKey: _selectedProjectKey!,
+              entryId: batchEntryId,
+              buildingLabel: null,
+              inputs: {
+                'code': item.code,
+                'name': item.name,
+                'rate': item.rate.toString(),
+                'quantity': item.quantity.toString(),
+                'cost': item.cost.toString(),
+                'categoryNumber': category.categoryNumber.toString(),
+                'isUserDefined': item.isUserDefined.toString(),
+              },
+              createdAt: item.createdAt,
+              updatedAt: DateTime.now(),
+            ),
+          );
+        }
+      }
+    }
+    return rows;
+  }
+
+  /// Save all entries to Firebase
+  Future<void> _saveAllEntries() async {
+    print('[AdditionalCosts] Save button clicked');
+
+    final projectKey = _selectedProjectKey;
+    if (projectKey == null) {
+      print('[AdditionalCosts] Error: No project selected');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a project first'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+      return;
+    }
+
+    final entryId = DateTime.now().millisecondsSinceEpoch.toString();
+    final rows = _categoriesToRows(entryId: entryId);
+    print('[AdditionalCosts] Rows to save: ${rows.length}');
+
+    try {
+      print('[AdditionalCosts] Starting save to Firebase...');
+      print('[AdditionalCosts] Entry ID: $entryId');
+
+      final repository = ref.read(additionalItemRowRepositoryProvider);
+      final savedRows = await ref.read(
+        additionalItemRowsProvider(projectKey).future,
+      );
+
+      // Save the active rows and remove previously saved catalog rows whose
+      // quantities were cleared. Other Additional Items rows do not have a
+      // categoryNumber and stay untouched.
+      if (rows.isNotEmpty) {
+        await repository.saveRows(
+          projectKey: projectKey,
+          entryId: entryId,
+          rows: rows,
+          userUid: 'current',
+        );
+      }
+      final activeRowIds = rows.map((row) => row.id).toSet();
+      for (final savedRow in savedRows) {
+        final categoryNumber = int.tryParse(
+          savedRow.inputs['categoryNumber'] ?? '',
+        );
+        if (categoryNumber != null &&
+            categoryNumber >= 1 &&
+            categoryNumber <= 5 &&
+            !activeRowIds.contains(savedRow.id)) {
+          await repository.deleteRow(
+            projectKey: projectKey,
+            entryId: savedRow.entryId,
+            rowId: savedRow.id,
+            userUid: 'current',
+          );
+        }
+      }
+
+      print('[AdditionalCosts] Successfully saved to Firebase');
+
+      // Get project name
+      String? projectName = 'Unknown';
+      try {
+        final projectsAsync = ref.read(watchProjectsProvider);
+        final projects = await projectsAsync.when(
+          data: (data) => Future.value(data),
+          error: (e, st) => Future.value([]),
+          loading: () => Future.value([]),
+        );
+
+        final project = projects.cast<Project?>().firstWhere(
+          (p) => p?.projectKey == projectKey,
+          orElse: () => null,
+        );
+        projectName = project?.name ?? 'Unknown';
+      } catch (e) {
+        print('[AdditionalCosts] Error getting project name: $e');
+      }
+
+      // Log successful save
+      await ref
+          .read(activityLogControllerProvider.notifier)
+          .logAction(
+            action: ActivityAction.additionalItemCreated,
+            description:
+                'Saved ${rows.length} additional cost item(s) in project $projectName',
+            projectKey: projectKey,
+            projectName: projectName,
+            status: 'Success',
+          );
+
+      // Clear unsaved rows and invalidate provider to refresh
+      if (mounted && _selectedProjectKey == projectKey) {
+        setState(() {
+          _unsavedRows.clear();
+          _hasLocalEdits = false;
+          _hydratedProjectKey = null;
+          _hydratedRowsSignature = null;
+        });
+      }
+      ref.invalidate(additionalItemRowsProvider(projectKey));
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ Successfully saved ${rows.length} item(s)'),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+
+      print('[AdditionalCosts] Save completed successfully');
+    } catch (e, st) {
+      print('[AdditionalCosts] Error saving: $e');
+      print('[AdditionalCosts] Stack trace: $st');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: AppColors.danger,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Update unsaved rows from categories (for Live Summary)
+  void _updateUnsavedRows() {
+    final rows = _categoriesToRows();
+    print('[AdditionalCosts] Update unsaved rows: ${rows.length} items');
+    for (final row in rows) {
+      print(
+        '[AdditionalCosts]   - ${row.inputs['name']}: qty=${row.inputs['quantity']}, rate=${row.inputs['rate']}, cost=${row.inputs['cost']}',
+      );
+    }
+    setState(() {
+      _unsavedRows = rows;
+    });
+  }
+
+  String _rowsSignature(List<AdditionalItemRow> rows) {
+    final sortedRows = [...rows]..sort((a, b) => a.id.compareTo(b.id));
+    return sortedRows
+        .map(
+          (row) =>
+              '${row.id}:${row.updatedAt.millisecondsSinceEpoch}:${row.inputs}',
+        )
+        .join('|');
+  }
+
+  void _scheduleSavedRowsHydration(
+    String projectKey,
+    List<AdditionalItemRow> rows,
+  ) {
+    final signature = _rowsSignature(rows);
+    if (_hasLocalEdits ||
+        (_hydratedProjectKey == projectKey &&
+            _hydratedRowsSignature == signature)) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _selectedProjectKey != projectKey || _hasLocalEdits) {
+        return;
+      }
+      if (_hydratedProjectKey == projectKey &&
+          _hydratedRowsSignature == signature) {
+        return;
+      }
+      setState(() {
+        _categories = _categoriesWithSavedRows(rows);
+        _hydratedProjectKey = projectKey;
+        _hydratedRowsSignature = signature;
+      });
+    });
+  }
+
+  List<CostCategory> _categoriesWithSavedRows(List<AdditionalItemRow> rows) {
+    final rowsById = <String, AdditionalItemRow>{};
+    final rowsByCode = <String, AdditionalItemRow>{};
+    for (final row in rows) {
+      final categoryNumber = int.tryParse(row.inputs['categoryNumber'] ?? '');
+      if (categoryNumber == null || categoryNumber < 1 || categoryNumber > 5) {
+        continue;
+      }
+      rowsById[row.id] = row;
+      final code = row.inputs['code'];
+      if (code != null && code.isNotEmpty) {
+        rowsByCode['$categoryNumber:$code'] = row;
+      }
+    }
+
+    return _categories.map((category) {
+      final defaultItems = CostCategory.getDefaultItems(
+        category.categoryNumber,
+      );
+      final usedRowIds = <String>{};
+      final items = defaultItems.map((item) {
+        final saved =
+            rowsById[item.id] ??
+            rowsByCode['${category.categoryNumber}:${item.code}'];
+        if (saved == null) return item;
+        usedRowIds.add(saved.id);
+        return item.copyWith(
+          name: saved.inputs['name'] ?? item.name,
+          rate: double.tryParse(saved.inputs['rate'] ?? '') ?? item.rate,
+          quantity:
+              double.tryParse(saved.inputs['quantity'] ?? '') ?? item.quantity,
+          updatedAt: saved.updatedAt,
+        );
+      }).toList();
+
+      for (final row in rows) {
+        final categoryNumber = int.tryParse(row.inputs['categoryNumber'] ?? '');
+        if (categoryNumber != category.categoryNumber ||
+            usedRowIds.contains(row.id) ||
+            row.inputs['code'] == null ||
+            row.inputs['name'] == null) {
+          continue;
+        }
+        final isDefaultCode = defaultItems.any(
+          (item) => item.code == row.inputs['code'],
+        );
+        if (isDefaultCode) continue;
+        items.add(
+          CostItem(
+            id: row.id,
+            code: row.inputs['code']!,
+            name: row.inputs['name']!,
+            rate: double.tryParse(row.inputs['rate'] ?? '') ?? 0,
+            quantity: double.tryParse(row.inputs['quantity'] ?? '') ?? 0,
+            isUserDefined: true,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          ),
+        );
+      }
+
+      return category.copyWith(items: items);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedProjectKey = _selectedProjectKey;
+    if (selectedProjectKey != null) {
+      final savedRowsAsync = ref.watch(
+        additionalItemRowsProvider(selectedProjectKey),
+      );
+      final savedRows = savedRowsAsync.asData?.value;
+      if (savedRows != null) {
+        _scheduleSavedRowsHydration(selectedProjectKey, savedRows);
+      }
+    }
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark
+        ? const Color(0xFF33404c)
+        : const Color(0xFFcfd6dc);
+    final isMobile = screenWidth < 1120;
+
+    return AppShell(
+      sidebarItems: appSidebarItems,
+      currentRoute: '/additional-costs',
+      disableScroll: true,
+      child: _selectedProjectKey == null
+          ? Column(
+              children: [
+                // Top Header for project selection
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(Responsive.padding(screenWidth)),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: borderColor, width: 1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'PRECISE WAY ENGINEERING',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          letterSpacing: 1.5,
+                          fontSize: 11,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Additional Costs - Enter Details',
+                              style: Theme.of(context).textTheme.displayLarge
+                                  ?.copyWith(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            tooltip: 'Refresh saved data',
+                            onPressed: _refreshSavedData,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: AppTheme.spacing12),
+                      SizedBox(
+                        width: 400,
+                        child: ProjectSelector(
+                          selectedProjectKey: _selectedProjectKey,
+                          onProjectSelected: (projectKey) {
+                            setState(() {
+                              _selectedProjectKey = projectKey;
+                              _initializeCategories();
+                              _unsavedRows.clear();
+                              _hasLocalEdits = false;
+                              _hydratedProjectKey = null;
+                              _hydratedRowsSignature = null;
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.folder_outlined,
+                          size: 64,
+                          color: AppColors.textSecondary.withValues(alpha: 0.5),
+                        ),
+                        SizedBox(height: AppTheme.spacing16),
+                        Text(
+                          'Select a project to begin',
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : isMobile
+          ? _buildMobileLayout(screenWidth, isDark, borderColor)
+          : _buildDesktopLayout(screenWidth, isDark, borderColor),
+    );
+  }
+
+  Widget _buildDesktopLayout(
+    double screenWidth,
+    bool isDark,
+    Color borderColor,
+  ) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(Responsive.padding(screenWidth)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Left Column: Header + Categories + Grand Total
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Card
+                _buildHeaderCard(screenWidth, isDark, borderColor),
+                SizedBox(height: AppTheme.spacing16),
+                // Categories
+                ..._categories.map((category) {
+                  return Column(
+                    children: [
+                      CostCategoryCard(
+                        category: category,
+                        onCategoryUpdated: _updateCategory,
+                        onItemDeleted: _deleteItem,
+                      ),
+                      SizedBox(height: AppTheme.spacing16),
+                    ],
+                  );
+                }),
+                // Grand Total
+                _buildGrandTotalSection(),
+                SizedBox(height: AppTheme.spacing24),
+              ],
+            ),
+          ),
+          SizedBox(width: 16),
+          // Right Column: Project Live Summary
+          SizedBox(
+            width: 320,
+            child: ProjectLiveSummaryCard(
+              projectKey: _selectedProjectKey!,
+              unsavedAdditionalItemRows: _unsavedRows,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileLayout(
+    double screenWidth,
+    bool isDark,
+    Color borderColor,
+  ) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(Responsive.padding(screenWidth)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Project Live Summary (top)
+          ProjectLiveSummaryCard(
+            projectKey: _selectedProjectKey!,
+            unsavedAdditionalItemRows: _unsavedRows,
+          ),
+          SizedBox(height: AppTheme.spacing16),
+          // Categories
+          ..._categories.map((category) {
+            return Column(
+              children: [
+                CostCategoryCard(
+                  category: category,
+                  onCategoryUpdated: _updateCategory,
+                  onItemDeleted: _deleteItem,
+                ),
+                SizedBox(height: AppTheme.spacing16),
+              ],
+            );
+          }),
+          // Grand Total
+          _buildGrandTotalSection(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderCard(double screenWidth, bool isDark, Color borderColor) {
+    return Container(
+      padding: EdgeInsets.all(AppTheme.spacing16),
+      decoration: BoxDecoration(
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(8),
+        color: isDark ? const Color(0xFF1a1f2e) : Colors.white,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PRECISE WAY ENGINEERING',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        letterSpacing: 1.5,
+                        fontSize: 11,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Additional Costs - Enter Details',
+                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Refresh saved data',
+                onPressed: _refreshSavedData,
+                icon: const Icon(Icons.refresh),
+              ),
+              SizedBox(width: AppTheme.spacing16),
+              ElevatedButton.icon(
+                onPressed: _saveAllEntries,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.success,
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppTheme.spacing16,
+                    vertical: AppTheme.spacing8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                icon: const Icon(Icons.save, size: 16),
+                label: const Text('Save Entry', style: TextStyle(fontSize: 13)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _headerCalculatorButton('Steel Tonnage', '/steel'),
+              _headerCalculatorButton('Purlins', '/purlins'),
+              _headerCalculatorButton('Extra Costs', '/extra-costs'),
+            ],
+          ),
+          SizedBox(height: 6),
+          Text(
+            'All amounts in AUD, excluding GST.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
+          ),
+          SizedBox(height: AppTheme.spacing12),
+          SizedBox(
+            width: 400,
+            child: ProjectSelector(
+              selectedProjectKey: _selectedProjectKey,
+              onProjectSelected: (projectKey) {
+                setState(() {
+                  _selectedProjectKey = projectKey;
+                  _initializeCategories();
+                  _unsavedRows.clear();
+                  _hasLocalEdits = false;
+                  _hydratedProjectKey = null;
+                  _hydratedRowsSignature = null;
+                });
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerCalculatorButton(String label, String route) =>
+      ElevatedButton.icon(
+        onPressed: () => context.push('$route?projectKey=$_selectedProjectKey'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryBlue,
+          foregroundColor: Colors.white,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppTheme.spacing16,
+            vertical: AppTheme.spacing8,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+        icon: const Icon(Icons.calculate_outlined, size: 16),
+        label: Text(label, style: const TextStyle(fontSize: 13)),
+      );
+
+  Widget _buildGrandTotalSection() {
+    final grandTotal = _getGrandTotal();
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing16,
+        vertical: AppTheme.spacing16,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [const Color(0xFFEF4444), const Color(0xFFB91C1C)],
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          Center(
+            child: Text(
+              '★  GRAND TOTAL — ALL CATEGORIES  ★',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.5,
+              ),
+            ),
+          ),
+          SizedBox(height: AppTheme.spacing12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Total Additional Costs:',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '\$${grandTotal.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

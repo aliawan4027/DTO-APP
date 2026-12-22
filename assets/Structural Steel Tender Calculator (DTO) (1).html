@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Structural Steel Tender Calculator (DTO)</title>
+<style>
+:root{--bg:#eef0f2;--surface:#fff;--ink:#1c2630;--mute:#5d6b78;--line:#cfd6dc;--accent:#1f4e79;--hot:#e0a100;--ok:#2e7d4f;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181e;--surface:#1b232b;--ink:#e6ebef;--mute:#9aa7b3;--line:#33404c;--accent:#6fb0e8;--hot:#f2c230;--ok:#6cc08b;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#12181e;--surface:#1b232b;--ink:#e6ebef;--mute:#9aa7b3;--line:#33404c;--accent:#6fb0e8;--hot:#f2c230;--ok:#6cc08b;--bad:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans","Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+section{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:14px 16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:8px;align-items:center;margin-bottom:6px}
+.row.head{color:var(--mute);font-size:12.5px}
+@media(max-width:560px){.row{grid-template-columns:1fr 1fr 1fr}.row.head{display:none}.row>:first-child{grid-column:1/-1;font-weight:600}}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:7px 8px;border-radius:3px;min-width:0}
+input:focus,select:focus{outline:2px solid var(--hot);outline-offset:1px}
+.num{text-align:right;font-variant-numeric:tabular-nums}.amt{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.u{color:var(--mute);font-size:12.5px}
+.note{font-size:13px;margin-top:6px;color:var(--mute)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.sub2{font-weight:700;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;margin-top:6px;font-variant-numeric:tabular-nums}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}@media(max-width:860px){.side{position:static}}
+.sum{border-left-color:var(--hot)}
+.line{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.line span:first-child{color:var(--mute)}
+.line.t{font-weight:700;border-bottom:2px solid var(--ink)}.line.t span:first-child{color:inherit}
+.price{font-size:30px;font-weight:700;margin:12px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bar{display:flex;height:12px;margin:12px 0 6px;background:var(--line)}.bar i{display:block;height:100%}
+.leg{font-size:12.5px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}.leg b{display:inline-block;width:9px;height:9px;margin-right:4px}
+.top{display:flex;gap:10px;flex-wrap:wrap}.top div{flex:1 1 140px}.top label{font-size:12.5px;color:var(--mute);display:block;margin-bottom:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Structural steel tender calculator</h1>
+<p class="sub">Built from the DTO sheet logic. All amounts in AUD, excluding GST. Rates default from the Cost Matrix (updated 14 Jul 2026) and every one can be overridden.</p>
+<div class="grid"><div>
+
+<section><h2>Project and rate tier</h2>
+<div class="top">
+<div><label for="tons">Total tonnage, take-off (t)</label><input id="tons" class="num" type="number" min="0" step="any" value="80"></div>
+<div><label for="wa">Weld and fittings allowance (%)</label><input id="wa" class="num" type="number" min="0" step="any" value="15"></div>
+<div><label for="tier">Project tier</label><select id="tier"><option value="auto">Auto from tonnage</option></select></div>
+<div><label for="rng">Rate range</label><select id="rng"><option value="0">Low</option><option value="1" selected>Middle</option><option value="2">High</option></select></div>
+</div>
+<div class="note" id="tierNote"></div>
+</section>
+
+<section><h2>1. Drafting and preliminaries (no margin)</h2>
+<div class="row head"><span>Item</span><span class="num">Qty</span><span class="num">Rate</span><span class="num">Cost</span></div>
+<div id="s1"></div></section>
+
+<section><h2>2. Steel supply and fabrication</h2>
+<div class="row head"><span>Item</span><span class="num">Qty</span><span class="num">Rate</span><span class="num">Cost</span></div>
+<div id="s2"></div>
+<div class="note">Rates per tonne apply to billable tonnage (take-off plus allowance). Material rate includes 5% wastage.</div>
+</section>
+
+<section><h2>Surface coating</h2>
+<div class="row head"><span>System</span><span class="num">Tonnage (t)</span><span class="num">Rate / t</span><span class="num">Cost</span></div>
+<div id="coats"></div><div class="note" id="coatChk"></div>
+<div id="s2b" style="margin-top:8px"></div>
+</section>
+
+<section><h2>Supply margin</h2>
+<div class="row"><span>Margin on supply and fabrication (%)</span><input id="m2" class="num" type="number" step="any" value="15"><span></span><span class="amt" id="m2a"></span></div>
+<div class="sub2"><span>Supply and fabrication price</span><span id="p2"></span></div>
+</section>
+
+<section><h2>3. Site erection and installation</h2>
+<div class="row head"><span>Item</span><span class="num">Qty</span><span class="num">Rate</span><span class="num">Cost</span></div>
+<div id="s3"></div>
+<div class="row"><span>Margin (%)</span><input id="m3" class="num" type="number" step="any" value="15"><span></span><span class="amt" id="m3a"></span></div>
+<div class="sub2"><span>Erection price</span><span id="p3"></span></div>
+</section>
+
+<section><h2>Purlins, girts and cold-rolled sections</h2>
+<div class="row head"><span>Item</span><span class="num">Length / %</span><span class="num">Rate</span><span class="num">Cost</span></div>
+<div class="row"><span>Total purlin length, as measured (m)</span><input id="pl" class="num" type="number" min="0" step="any" value="0"><span></span><span></span></div>
+<div class="row"><span>Overlap allowance (%)</span><input id="po" class="num" type="number" min="0" step="any" value="10"><span></span><span class="amt" id="pbl"></span></div>
+<div class="row"><span>Supply ($ per LM)</span><span></span><input id="ps" class="num" type="number" min="0" step="any" value="9.01"><span class="amt" id="psa"></span></div>
+<div class="row"><span>Installation ($ per LM)</span><span></span><input id="pi" class="num" type="number" min="0" step="any" value="10"><span class="amt" id="pia"></span></div>
+<div class="row"><span>Margin (%), same as supply margin in the DTO sheet</span><input id="mp" class="num" type="number" step="any" value="15"><span></span><span class="amt" id="mpa"></span></div>
+<div class="sub2"><span>Purlin price</span><span id="pp5"></span></div>
+<div class="note">Supply rate is a per-metre average. Default is Metroll C15019 ($9.01/LM from the Purlin Master, incl. 8% markup). C10019 is about $6.57, C20019 $11.47, C25019 $12.99.</div>
+</section>
+
+<section><h2>4. Additional scope items</h2>
+<div class="row head"><span>Item</span><span class="num">Qty</span><span class="num">Rate</span><span class="num">Cost</span></div>
+<div id="s4"></div>
+<div class="row"><span>Margin (%)</span><input id="m4" class="num" type="number" step="any" value="15"><span></span><span class="amt" id="m4a"></span></div>
+<div class="sub2"><span>Additional scope price</span><span id="p4"></span></div>
+</section>
+</div>
+
+<aside class="side"><section class="sum"><h2>Tender estimate (ex GST)</h2>
+<div class="line"><span>Drafting and prelims</span><span id="r1"></span></div>
+<div class="line"><span>Steel supply and fabrication</span><span id="r2"></span></div>
+<div class="line"><span>Site erection</span><span id="r3"></span></div>
+<div class="line"><span>Purlins and girts</span><span id="r5"></span></div>
+<div class="line"><span>Additional scope</span><span id="r4"></span></div>
+<div class="line t"><span>Total ex GST</span><span id="rT"></span></div>
+<div class="line"><span>GST (10%)</span><span id="rG"></span></div>
+<div class="line"><span>Total inc GST</span><span id="rI"></span></div>
+<div class="price" id="pp"></div>
+<div class="sub" style="margin:0" id="ppn"></div>
+<div class="bar" id="bar"></div><div class="leg" id="leg"></div>
+<div class="note" style="margin-top:10px">Total cost before margin: <b id="rC"></b>. Margin earned: <b id="rM"></b> (<span id="rMp"></span> of price).</div>
+<div class="note">DTO quick-pricing guide: black steel $9,300/t, HDG +$1,550/t.</div>
+</section></aside></div></div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+// Cost Matrix tiers: [name, from t, indirect[3], processing[3]]
+var TIERS=[["Bumper (150 t+)",150,[250,300,350],[250,300,350]],["Significant (100-150 t)",100,[250,300,350],[250,300,350]],["Large (60-100 t)",60,[300,350,400],[250,300,350]],["Medium (30-60 t)",30,[350,400,450],[275,325,375]],["Low (10-30 t)",10,[400,450,500],[300,350,400]],["Very low (3-10 t)",0,[500,550,600],[300,350,400]]];
+var MAT=[1900,2200,2500],FAB=[1500,2000,2500];
+// rows: [id,label,qty,rate,unit,mode] mode: t=qty is tonnage (auto), x=manual qty
+var S1=[["ind","Indirect costs (drafting, shop drawings, PM)","T",0],["sv","As-built survey (days)",0,3000],["pre","Preliminary costs (certification, pre-qualification)",1,0]];
+var S2=[["mat","Hot rolled steel supply","T",0],["bolt","Bolts and fixings","T",250],["fab","Fabrication and welding","T",0],["proc","Processing (cutting, holes, coping, notching)","T",0],
+["dlv","Transport to site (loads of 8 t)","L",1500],["hand","Handling in plant","T",240],["ndt","Welding NDT tests (1 per 30 t, CC2)","N",1250],["site","Site weld NDT (visits)",0,2000],["qa","Galvanising QA certificates (batches)",0,140],["oth","Bending, machining, rolling (lump sum)",0,1]];
+var S3=[["ere","Erection and installation (incl. cranage and access)","T",2000],["ere2","Contractor quote, if any (lump sum)",0,1],["cr","Crane hire (days)",0,2500],["lab","Site labour (hrs)",0,140],["trv","Travel and accommodation (lump sum)",0,1]];
+var S4=[["a1","Purlins, girts and cold-rolled sections (lump sum)",0,1],["a2","Grating, handrail, anchors, studs, decking (lump sum)",0,1],["a3","Intumescent fire coating, third-party quote (lump sum)",0,1]];
+var COATS=[["Uncoated (black steel)",0,0],["Zinc primed, 1 coat (75 um)",0,750],["Paint, 2 coats (to 150 um)",0,1200],["Paint, 3 coats (to 275 um)",0,3600],["HDG single dip (members under 9.5 m)",0,1550],["HDG double dip (oversize members)",0,2325]];
+var lastKey="",ids={};
+function mk(host,arr){var h=$(host);arr.forEach(function(r){var d=document.createElement("div");d.className="row";
+ var q=typeof r[2]==="string"?'<span class="amt" id="q_'+r[0]+'"></span>':'<input class="num" id="q_'+r[0]+'" type="number" min="0" step="any" value="'+r[2]+'" aria-label="Quantity">';
+ d.innerHTML='<span>'+r[1]+'</span>'+q+'<input class="num" id="r_'+r[0]+'" type="number" min="0" step="any" value="'+r[3]+'" aria-label="Rate"><span class="amt" id="a_'+r[0]+'"></span>';h.appendChild(d)})}
+function v(i){var x=parseFloat($(i).value);return isNaN(x)?0:x}
+function fmt(n){return "$"+Math.round(n).toLocaleString("en-AU")}
+function init(){
+ TIERS.forEach(function(t,i){var o=document.createElement("option");o.value=i;o.textContent=t[0];$("tier").appendChild(o)});
+ mk("s1",S1);mk("s2",S2);mk("s2b",[]);mk("s3",S3);mk("s4",S4);
+ // extra rows: touch-up under coating
+ var h=$("s2b"),d=document.createElement("div");d.className="row";
+ d.innerHTML='<span>Touch-up after install (% of coating)</span><span></span><input class="num" id="tu" type="number" step="any" value="5"><span class="amt" id="a_tu"></span>';h.appendChild(d);
+ var c=$("coats");COATS.forEach(function(r,i){var d=document.createElement("div");d.className="row";
+  d.innerHTML='<span>'+r[0]+'</span><input class="num ct" type="number" min="0" step="any" value="'+(i==0?0:0)+'" aria-label="Tonnage"><input class="num cr" type="number" min="0" step="any" value="'+r[2]+'" aria-label="Rate"><span class="amt ca"></span>';c.appendChild(d)});
+ document.querySelectorAll(".ct")[0].value=60;document.querySelectorAll(".ct")[4].value=20;
+ document.addEventListener("input",calc);document.addEventListener("change",calc);calc();
+}
+function applyRates(T,key){
+ var ti=$("tier").value==="auto"?TIERS.findIndex(function(t){return T>=t[1]}):+$("tier").value,rg=+$("rng").value;
+ $("tierNote").textContent="Tier applied: "+TIERS[ti][0]+", "+["low","middle","high"][rg]+" range. Changing tier or range reloads the indirect, material, fabrication and processing rates.";
+ if(key===lastKey)return;lastKey=key;
+ $("r_ind").value=TIERS[ti][2][rg];$("r_proc").value=TIERS[ti][3][rg];$("r_mat").value=MAT[rg];$("r_fab").value=FAB[rg];
+}
+function calc(){
+ var net=v("tons"),m=1+v("wa")/100,T=net*m;
+ var ti=$("tier").value==="auto"?TIERS.findIndex(function(t){return T>=t[1]}):+$("tier").value;
+ applyRates(T,ti+"|"+$("rng").value);
+ // coating
+ var ct=document.querySelectorAll(".ct"),cr=document.querySelectorAll(".cr"),ca=document.querySelectorAll(".ca"),sum=0,coat=0,coated=0;
+ for(var i=0;i<ct.length;i++){var t=v2(ct[i]),a=t*m*v2(cr[i]);sum+=t;coat+=a;if(i>0)coated+=t*m;ca[i].textContent=fmt(a)}
+ var df=net-sum,k=$("coatChk");
+ if(Math.abs(df)<0.005){k.className="note ok";k.textContent="Coating tonnage matches total ("+sum+" t)."}
+ else{k.className="note bad";k.textContent=(df>0?df.toFixed(2)+" t of the total has no coating assigned.":"Coating tonnage exceeds total by "+(-df).toFixed(2)+" t.")}
+ var tu=coat*v("tu")/100;$("a_tu").textContent=fmt(tu);
+ // quantities
+ var loads=T/8;
+ var qty={ind:T,mat:T,bolt:T,fab:T,proc:T,dlv:loads,hand:T,ere:T};
+ $("q_ind").textContent=$("q_mat").textContent=$("q_bolt").textContent=$("q_fab").textContent=$("q_proc").textContent=$("q_hand").textContent=$("q_ere").textContent=T.toFixed(1)+" t";
+ $("q_dlv").textContent=loads.toFixed(1)+" loads";
+ var ndtN=Math.ceil(T/30);if(T<=0)ndtN=0;$("q_ndt").textContent=ndtN+" tests";
+ // section totals
+ function sec(arr,extra){var s=0;arr.forEach(function(r){var q=typeof r[2]==="string"?(r[2]==="N"?ndtN:qty[r[0]]):v("q_"+r[0]);var a=q*v("r_"+r[0]);$("a_"+r[0]).textContent=fmt(a);s+=a});return s+(extra||0)}
+ var s1=sec(S1);
+ // painter transport added into supply
+ var paint=coated/8*600;
+ var s2=sec(S2)+coat+tu+paint;
+ var m2=s2*v("m2")/100,p2=s2+m2;
+ var s3=sec(S3),m3=s3*v("m3")/100,p3=s3+m3;
+ var s4=sec(S4),m4=s4*v("m4")/100,p4=s4+m4;
+ $("m2a").textContent=fmt(m2);$("m3a").textContent=fmt(m3);$("m4a").textContent=fmt(m4);
+ $("p2").textContent=fmt(p2);$("p3").textContent=fmt(p3);$("p4").textContent=fmt(p4);
+ var bl=v("pl")*(1+v("po")/100),s5=bl*(v("ps")+v("pi")),m5=s5*v("mp")/100,p5=s5+m5;
+ $("pbl").textContent=bl.toFixed(1)+" LM billable";$("psa").textContent=fmt(bl*v("ps"));$("pia").textContent=fmt(bl*v("pi"));$("mpa").textContent=fmt(m5);$("pp5").textContent=fmt(p5);$("r5").textContent=fmt(p5);
+ var tot=s1+p2+p3+p4+p5,cost=s1+s2+s3+s4+s5,mg=m2+m3+m4+m5;
+ $("r1").textContent=fmt(s1);$("r2").textContent=fmt(p2);$("r3").textContent=fmt(p3);$("r4").textContent=fmt(p4);
+ $("rT").textContent=fmt(tot);$("rG").textContent=fmt(tot*.1);$("rI").textContent=fmt(tot*1.1);
+ $("pp").textContent=fmt(tot);$("ppn").textContent=net>0?fmt(tot/net)+" per tonne (take-off tonnage)":"Enter tonnage";
+ $("rC").textContent=fmt(cost);$("rM").textContent=fmt(mg);$("rMp").textContent=tot>0?(mg/tot*100).toFixed(1)+"%":"0%";
+ var P=[["Drafting",s1,"#5d7f9e"],["Supply and fab",p2,"#1f4e79"],["Erection",p3,"#e0a100"],["Purlins",p5,"#2e7d4f"],["Additional",p4,"#8a6d3b"]];
+ $("bar").innerHTML=P.map(function(p){return '<i style="width:'+(tot>0?p[1]/tot*100:0)+'%;background:'+p[2]+'"></i>'}).join("");
+ $("leg").innerHTML=P.map(function(p){return '<span><b style="background:'+p[2]+'"></b>'+p[0]+" "+(tot>0?Math.round(p[1]/tot*100):0)+"%</span>"}).join("");
+}
+function v2(el){var x=parseFloat(el.value);return isNaN(x)?0:x}
+init();
+</script>
+</body>
+</html>
