@@ -144,6 +144,12 @@ class _ProjectExportScreenState extends ConsumerState<ProjectExportScreen> {
   @override
   Widget build(BuildContext context) {
     final projectsAsync = ref.watch(watchProjectsProvider);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final contentMaxWidth = screenWidth >= 1920
+        ? 1480.0
+        : screenWidth >= 1440
+        ? 1120.0
+        : 900.0;
     return AppShell(
       sidebarItems: appSidebarItems,
       currentRoute: _route,
@@ -159,7 +165,7 @@ class _ProjectExportScreenState extends ConsumerState<ProjectExportScreen> {
           ),
           const SizedBox(height: 24),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
+            constraints: BoxConstraints(maxWidth: contentMaxWidth),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(24),

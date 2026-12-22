@@ -67,6 +67,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final settingsMaxWidth = screenWidth >= 1920
+        ? 1040.0
+        : screenWidth >= 1440
+        ? 820.0
+        : 560.0;
     final user = ref.watch(currentUserProvider).valueOrNull;
     final userKey = user?.id ?? 'guest';
     final accentScheme = ref.watch(appAccentColorProvider(userKey));
@@ -86,7 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 24),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: BoxConstraints(maxWidth: settingsMaxWidth),
               child: Column(
                 children: [
                   Card(
