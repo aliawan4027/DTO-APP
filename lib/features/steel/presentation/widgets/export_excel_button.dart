@@ -94,16 +94,10 @@ class ExportExcelButton extends ConsumerWidget {
             'fabricationComplexity': project.fabricationComplexity!,
           if (project.indirectCostRate != null)
             'indirect': project.indirectCostRate!,
-          if (project.installationCostRate != null)
-            'installationCost': project.installationCostRate!,
         };
         if (costMatrix != null) {
           final band = costMatrix.bandFor(projectMass);
-          projectRates.addAll({
-            'indirect': band.rate('indirectCost'),
-            'fireRatingRate': band.rate('fireRating'),
-            'installationCost': band.rate('installationCost'),
-          });
+          projectRates.addAll({'fireRatingRate': band.rate('fireRating')});
         }
         projectRatesByProject[entry.key] = projectRates;
       }

@@ -23,7 +23,6 @@ class ProjectExportWriter {
     'Surface Coating',
     'Indirect Cost',
     'Delivery',
-    'Installation',
     'Line Total',
   ];
   static const _purlinHeaders = [

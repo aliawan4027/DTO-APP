@@ -658,11 +658,6 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
         const Color(0xFFFF9800),
       ),
       (
-        'Install/Cost',
-        _formatCurrency(calculated.installCost ?? 0),
-        const Color(0xFF4CAF50),
-      ), // Green
-      (
         'S.AREA/W/CONN',
         _formatNumber(calculated.lm, decimals: 2),
         const Color(0xFF607D8B),

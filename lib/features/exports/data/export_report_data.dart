@@ -9,6 +9,7 @@ import '../../../core/providers/steel_providers.dart';
 import '../../../data/models/project.dart';
 import '../../../domain/additional_item/additional_item_calculator.dart';
 import '../../../domain/additional_item/additional_item_row.dart';
+import '../../../domain/additional_item/project_item_rates.dart';
 import '../../../domain/extra_cost/extra_cost_calculator.dart';
 import '../../../domain/extra_cost/extra_cost_row.dart';
 import '../../../domain/purlin/purlin_calculator.dart';
@@ -124,8 +125,7 @@ class ExportReportData {
       'weldAllowance': project.weldAllowanceMultiplier ?? 1.15,
       'processing': project.processingRate ?? steelRates.processing,
       'totalHrs': project.totalHrsMultiplier ?? 20.0,
-      'indirect': project.indirectCostRate ?? 450.0,
-      'installationCost': project.installationCostRate ?? 0.0,
+      'indirect': project.indirectCostRate ?? steelRates.indirect,
       'installationMargin': project.installationCategory == 'CC3' ? 0.15 : 0.0,
     };
 
@@ -149,11 +149,10 @@ class ExportReportData {
     final selectedBand = costMatrix.bandFor(preliminaryMass);
     final steelProjectRates = <String, double>{
       ...baseRates,
-      'indirect': selectedBand.rate('indirectCost'),
+      'indirect': baseRates['indirect']!,
       'fabricationRate': selectedBand.rate('fabricationCost'),
       'hrsRate': selectedBand.rate('hrsRate'),
       'fireRatingRate': selectedBand.rate('fireRating'),
-      'installationCost': selectedBand.rate('installationCost'),
       'installationMarginRate': selectedBand.rate('installationMargins'),
       'overallProfitMarginRate': selectedBand.rate('overallProfitMargins'),
     };
@@ -200,40 +199,10 @@ class ExportReportData {
         coating,
         indirect,
         _number(calculated.delivery),
-        _number(calculated.installCost),
         cost,
       ]);
     }
-    final deliveryLoadSize = steelRates.loadSize > 0
-        ? steelRates.loadSize
-        : 8.0;
-    final steelTransport = steelMassIncludingW > 0
-        ? (steelMassIncludingW / deliveryLoadSize).ceil() *
-              (steelRates.delivery + steelRates.painterTransport)
-        : 0.0;
-    final steelTotal = steelSubtotal + steelTransport;
-    if (steelRows.isNotEmpty && steelTransport != 0) {
-      steelRows.add([
-        '',
-        '',
-        '',
-        '',
-        'Transport',
-        '',
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        steelTransport,
-        null,
-        steelTransport,
-      ]);
-    }
+    final steelTotal = steelSubtotal;
 
     final purlinRows = <List<Object?>>[];
     var purlinTotal = 0.0;
@@ -276,7 +245,10 @@ class ExportReportData {
     final additionalRows = <List<Object?>>[];
     var additionalItemsTotal = 0.0;
     for (final row in additionalSourceRows) {
-      final inputs = row.inputs;
+      final inputs = projectItemRateInputs(
+        row,
+        project.additionalItemRateOverrides ?? const {},
+      );
       final calculated = AdditionalItemCalculator.calculate(inputs: inputs);
       final total = calculated.cost ?? 0.0;
       final quantity = calculated.qty ?? 0.0;

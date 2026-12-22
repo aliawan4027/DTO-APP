@@ -5,6 +5,7 @@ import '../../domain/steel/cost_matrix.dart';
 import '../../domain/steel/steel_row.dart';
 import '../../domain/steel/steel_section.dart';
 import '../../domain/steel/steel_rates.dart';
+import '../../domain/additional_item/project_item_rates.dart';
 import '../../domain/purlin/purlin_calculator.dart';
 import '../../domain/purlin/purlin_row.dart';
 import '../../domain/additional_item/additional_item_calculator.dart';
@@ -222,8 +223,6 @@ final projectSummaryProvider = Provider.autoDispose
                 'fabricationComplexity': project.fabricationComplexity!,
               if (project.indirectCostRate != null)
                 'indirect': project.indirectCostRate!,
-              if (project.installationCostRate != null)
-                'installationCost': project.installationCostRate!,
             };
 
       try {
@@ -234,6 +233,8 @@ final projectSummaryProvider = Provider.autoDispose
           extraCosts: extraCosts,
           rates: rates,
           projectRates: projectRates,
+          additionalRateOverrides:
+              project?.additionalItemRateOverrides ?? const {},
           sections: sections,
           purlinSections: purlinSections,
           costMatrix: costMatrix,
@@ -257,6 +258,7 @@ ProjectSummary _calculateProjectSummary({
   required List<ExtraCostRow> extraCosts,
   required SteelRates rates,
   required Map<String, double>? projectRates,
+  required Map<String, double> additionalRateOverrides,
   required List<SteelSection> sections,
   required List<PurlinSection> purlinSections,
   required CostMatrix costMatrix,
@@ -310,6 +312,7 @@ ProjectSummary _calculateProjectSummary({
   };
   selectedRates['processingCost'] =
       projectRates?['processing'] ?? rates.processing;
+  selectedRates['indirectCost'] = projectRates?['indirect'] ?? rates.indirect;
   selectedRates['zp'] = SteelRates.coat1RatePerTonne;
   selectedRates['hdg'] = SteelRates.singleDipGalvRatePerTonne;
   selectedRates['threeCoat'] = SteelRates.coat3RatePerTonne;
@@ -320,11 +323,10 @@ ProjectSummary _calculateProjectSummary({
   final matrixProjectRates = <String, double>{
     ...?projectRates,
     'processing': selectedRates['processingCost']!,
-    'indirect': selectedBand.rate('indirectCost'),
+    'indirect': selectedRates['indirectCost']!,
     'fabricationRate': selectedBand.rate('fabricationCost'),
     'hrsRate': selectedBand.rate('hrsRate'),
     'fireRatingRate': selectedBand.rate('fireRating'),
-    'installationCost': selectedBand.rate('installationCost'),
     'installationMarginRate': selectedBand.rate('installationMargins'),
     'overallProfitMarginRate': selectedBand.rate('overallProfitMargins'),
   };
@@ -358,7 +360,7 @@ ProjectSummary _calculateProjectSummary({
   }
 
   // Keep the displayed cost rows additive: the processing/fabrication bucket
-  // includes the remaining labor, installation, bolt, and margin charges.
+  // includes bolt, processing, fabrication, and manual rolling costs.
   steelProcessingFabrication =
       steelTotal - steelCost - steelSurfaceCoating - steelIndirectCost;
 
@@ -401,8 +403,12 @@ ProjectSummary _calculateProjectSummary({
   }
 
   double additionalItemsCost = 0;
+  final unsavedIds = unsavedAdditionalRows.map((row) => row.id).toSet();
   for (final row in allAdditionalRows) {
-    final calculated = AdditionalItemCalculator.calculate(inputs: row.inputs);
+    final inputs = unsavedIds.contains(row.id)
+        ? row.inputs
+        : projectItemRateInputs(row, additionalRateOverrides);
+    final calculated = AdditionalItemCalculator.calculate(inputs: inputs);
     additionalItemsCost += calculated.cost ?? 0;
   }
 

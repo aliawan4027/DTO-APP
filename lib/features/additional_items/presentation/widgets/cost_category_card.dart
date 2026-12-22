@@ -9,13 +9,17 @@ import 'add_cost_item_dialog.dart';
 
 class CostCategoryCard extends ConsumerStatefulWidget {
   final CostCategory category;
+  final bool allowRateEditing;
   final Function(CostCategory) onCategoryUpdated;
+  final VoidCallback? onLocalContentChanged;
   final Function(CostItem) onItemDeleted;
 
   const CostCategoryCard({
     super.key,
     required this.category,
+    this.allowRateEditing = false,
     required this.onCategoryUpdated,
+    this.onLocalContentChanged,
     required this.onItemDeleted,
   });
 
@@ -49,6 +53,7 @@ class _CostCategoryCardState extends ConsumerState<CostCategoryCard> {
       items[index] = items[index].copyWith(quantity: quantity);
     });
     _notifyUpdate();
+    widget.onLocalContentChanged?.call();
   }
 
   void _updateItemRate(int index, double rate) {
@@ -68,6 +73,7 @@ class _CostCategoryCardState extends ConsumerState<CostCategoryCard> {
     });
     widget.onItemDeleted(item);
     _notifyUpdate();
+    widget.onLocalContentChanged?.call();
   }
 
   void _addCustomItem(String itemName) {
@@ -88,6 +94,7 @@ class _CostCategoryCardState extends ConsumerState<CostCategoryCard> {
       items.add(newItem);
     });
     _notifyUpdate();
+    widget.onLocalContentChanged?.call();
   }
 
   void _notifyUpdate() {
@@ -286,7 +293,7 @@ class _CostCategoryCardState extends ConsumerState<CostCategoryCard> {
                     return CostItemRow(
                       key: ValueKey(item.id),
                       item: item,
-                      isEditable: isUserDefined,
+                      isEditable: widget.allowRateEditing,
                       canDelete: item.isUserDefined,
                       onQuantityChanged: (qty) =>
                           _updateItemQuantity(index, qty),

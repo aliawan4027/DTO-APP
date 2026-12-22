@@ -24,8 +24,13 @@ class AuthController {
   Future<void> signIn({
     required String username,
     required String password,
+    bool rememberMe = false,
   }) async {
-    await _authRepository.signIn(username: username, password: password);
+    await _authRepository.signIn(
+      username: username,
+      password: password,
+      rememberMe: rememberMe,
+    );
   }
 
   Future<void> signOut() async {

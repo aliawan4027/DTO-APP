@@ -590,7 +590,7 @@ class _SteelRowWidgetState extends ConsumerState<SteelRowWidget> {
     final treatments = [
       ('', 'None (black steel)'),
       ('1', '1 - Zinc Primed, 1 coat (75um) . \$750/t'),
-      ('2', '2 - Paint, 2 coats . \$1,550/t'),
+      ('2', '2 - Paint, 2 coats . \$1,200/t'),
       ('3', '3 - Paint, 3 coats (to 275um) . \$3,600/t'),
       ('g', 'g - Hot-dip galvanised (HDG) . \$1,550/t'),
       ('d', 'd - Double-dipped HDG . \$2,325/t'),

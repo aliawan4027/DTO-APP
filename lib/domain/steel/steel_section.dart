@@ -1,10 +1,18 @@
 /// Steel section master data - immutable model
 class SteelSection {
+  static const double markUpPercent = 8.0;
+
   final String designation;
   final double kgPerM;
   final double areaPerM;
   final String matType; // "BHP", "PL", "RHS&Pipe", "WB"
   final double ratePerTonne;
+
+  /// Dollar markup shown on the Steel Rate Card for this section.
+  double get markUpDollarPerTonne => ratePerTonne * markUpPercent / 100;
+
+  /// Base rate plus the dollar markup shown on the Steel Rate Card.
+  double get materialRatePerTonne => ratePerTonne + markUpDollarPerTonne;
 
   const SteelSection({
     required this.designation,

@@ -336,6 +336,8 @@ class Project {
   totalHrsMultiplier; // Default: 20 for Total Hrs calculation (per tonne)
   final double?
   indirectCostRate; // Default: 450 for Indirect Cost calculation (per tonne)
+  final Map<String, double>?
+  additionalItemRateOverrides; // Project-wide rates for Additional Costs items
   final double?
   installationCostRate; // Default: 0 for Installation Cost (per tonne of Mass(T) 1.15)
   final String?
@@ -397,6 +399,7 @@ class Project {
     this.fabricationComplexity,
     this.totalHrsMultiplier,
     this.indirectCostRate,
+    this.additionalItemRateOverrides,
     this.installationCostRate,
     this.installationCategory,
     // Building labels
@@ -479,6 +482,7 @@ class Project {
     double? fabricationComplexity,
     double? totalHrsMultiplier,
     double? indirectCostRate,
+    Map<String, double>? additionalItemRateOverrides,
     double? installationCostRate,
     String? installationCategory,
     // Building labels
@@ -537,6 +541,8 @@ class Project {
           fabricationComplexity ?? this.fabricationComplexity,
       totalHrsMultiplier: totalHrsMultiplier ?? this.totalHrsMultiplier,
       indirectCostRate: indirectCostRate ?? this.indirectCostRate,
+      additionalItemRateOverrides:
+          additionalItemRateOverrides ?? this.additionalItemRateOverrides,
       installationCostRate: installationCostRate ?? this.installationCostRate,
       installationCategory: installationCategory ?? this.installationCategory,
       buildingLabels: buildingLabels ?? this.buildingLabels,
@@ -596,6 +602,7 @@ class Project {
       'fabricationComplexity': fabricationComplexity,
       'totalHrsMultiplier': totalHrsMultiplier,
       'indirectCostRate': indirectCostRate,
+      'additionalItemRateOverrides': additionalItemRateOverrides,
       'installationCostRate': installationCostRate,
       'installationCategory': installationCategory,
       // Building labels
@@ -688,6 +695,10 @@ class Project {
       indirectCostRate: json['indirectCostRate'] != null
           ? (json['indirectCostRate'] as num).toDouble()
           : 450.0,
+      additionalItemRateOverrides: (json['additionalItemRateOverrides'] as Map?)
+          ?.map(
+            (key, value) => MapEntry(key.toString(), (value as num).toDouble()),
+          ),
       installationCostRate: json['installationCostRate'] != null
           ? (json['installationCostRate'] as num).toDouble()
           : 0.0,

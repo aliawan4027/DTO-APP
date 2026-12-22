@@ -24,8 +24,6 @@ class CalculatedRow {
   final dynamic indirectCosts; // $ or CHECK
   final dynamic deliveryLoad; // loads or CHECK
   final dynamic delivery; // $ or CHECK
-  final dynamic
-  installCost; // $ or CHECK (Mass(T) 1.15 × Installation Cost per Tonne)
   final dynamic costTotal; // $ or CHECK
 
   /// Which fields need what: populated during calculation
@@ -55,7 +53,6 @@ class CalculatedRow {
     required this.indirectCosts,
     required this.deliveryLoad,
     required this.delivery,
-    required this.installCost,
     required this.costTotal,
     this.needsHints = const {},
   });
@@ -85,7 +82,6 @@ class CalculatedRow {
     indirectCosts,
     deliveryLoad,
     delivery,
-    installCost,
     costTotal,
   ];
 
@@ -115,7 +111,6 @@ class CalculatedRow {
       'In-Direct Costs',
       'Delivery Load',
       'Delivery',
-      'Install/Cost',
       r'Cost $',
     ];
     final values = toOrderedList();
@@ -175,8 +170,6 @@ class CalculatedRow {
         return deliveryLoad;
       case 'Delivery':
         return delivery;
-      case 'Install/Cost':
-        return installCost;
       case r'Cost $':
         return costTotal;
       default:

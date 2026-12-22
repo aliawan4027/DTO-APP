@@ -55,7 +55,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
       'processing': TextEditingController(),
       'totalHrs': TextEditingController(),
       'indirect': TextEditingController(),
-      'installationCost': TextEditingController(),
     };
   }
 
@@ -76,8 +75,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
         .toString();
     _controllers['indirect']!.text = (project.indirectCostRate ?? 450.0)
         .toString();
-    _controllers['installationCost']!.text =
-        (project.installationCostRate ?? 0.0).toString();
 
     // Find the complexity level from processing rate
     final currentRate = project.processingRate ?? 350.0;
@@ -117,9 +114,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
           100.0; // Use dropdown value
       final totalHrs = double.tryParse(_controllers['totalHrs']!.text) ?? 20.0;
       final indirect = double.tryParse(_controllers['indirect']!.text) ?? 450.0;
-      final installationCost =
-          double.tryParse(_controllers['installationCost']!.text) ?? 0.0;
-
       // Update project with new rates and installation category
       final updatedProject = project.copyWith(
         weldAllowanceMultiplier: weldAllowance,
@@ -128,7 +122,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
         fabricationComplexity: fabrication,
         totalHrsMultiplier: totalHrs,
         indirectCostRate: indirect,
-        installationCostRate: installationCost,
         installationCategory: _installationCategory,
       );
 
@@ -169,7 +162,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
     _installationCategory = 'CC2'; // Reset to CC2
     _controllers['totalHrs']!.text = '20.0';
     _controllers['indirect']!.text = '450.0';
-    _controllers['installationCost']!.text = '0.0';
   }
 
   @override
@@ -282,12 +274,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
                   _buildRateField(
                     label: 'Indirect Cost (per T)',
                     key: 'indirect',
-                    hint: 'Rate',
-                    enabled: _isEditing,
-                  ),
-                  _buildRateField(
-                    label: 'Installation Cost (per T)',
-                    key: 'installationCost',
                     hint: 'Rate',
                     enabled: _isEditing,
                   ),

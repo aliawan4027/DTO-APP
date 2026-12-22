@@ -27,6 +27,7 @@ class LocalAuthRepository implements AuthRepository {
   Future<AppUser> signIn({
     required String username,
     required String password,
+    bool rememberMe = false,
   }) async {
     // Normalize username (case-insensitive)
     final normalizedUsername = username.toLowerCase().trim();
@@ -73,7 +74,13 @@ class LocalAuthRepository implements AuthRepository {
     // Save session
     _currentUser = updatedUser;
     _authStateController.add(_currentUser);
-    await _saveSession(updatedUser.id);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('remember_me_enabled', rememberMe);
+    if (rememberMe) {
+      await _saveSession(updatedUser.id);
+    } else {
+      await _clearSession();
+    }
 
     print('[AUTH] ✓ Login successful for ${updatedUser.username}');
 
@@ -90,6 +97,10 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<AppUser?> restoreSession() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('remember_me_enabled') ?? false)) {
+      await _clearSession();
+      return null;
+    }
     final userId = prefs.getString('current_user_id');
 
     if (userId == null) {

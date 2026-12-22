@@ -7,10 +7,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/providers/additional_item_providers.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../data/models/activity_log.dart';
 import '../../../core/providers/activity_log_provider.dart';
 import '../../../data/models/project.dart';
 import '../../../core/providers/project_provider.dart';
+import '../../../core/providers/repositories_provider.dart';
 import '../../dashboard/widgets/project_live_summary_card.dart';
 import '../../steel/presentation/widgets/project_selector.dart';
 import '../../../domain/additional_item/cost_category.dart';
@@ -34,6 +36,9 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
   late List<CostCategory> _categories;
   List<AdditionalItemRow> _unsavedRows = [];
   bool _hasLocalEdits = false;
+  bool _isEditingRates = false;
+  bool _isSavingRates = false;
+  Map<String, double> _rateEditSnapshot = const {};
   String? _hydratedProjectKey;
   String? _hydratedRowsSignature;
 
@@ -91,14 +96,112 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
       if (index >= 0) {
         _categories[index] = updatedCategory;
       }
-      _hasLocalEdits = true;
     });
     // Update unsaved rows for Live Summary
     _updateUnsavedRows();
   }
 
-  Future<void> _refreshSavedData() async {
+  Map<String, double> _currentRateOverrides() => {
+    for (final category in _categories)
+      for (final item in category.items) item.id: item.rate,
+  };
+
+  Future<void> _saveProjectRates() async {
+    final projectKey = _selectedProjectKey;
+    if (projectKey == null || _isSavingRates) return;
+
+    setState(() => _isSavingRates = true);
+    try {
+      final projects = await ref.read(watchProjectsProvider.future);
+      final project = projects.cast<Project?>().firstWhere(
+        (candidate) => candidate?.projectKey == projectKey,
+        orElse: () => null,
+      );
+      if (project == null) throw Exception('Selected project was not found.');
+
+      final changedRates = Map<String, double>.fromEntries(
+        _currentRateOverrides().entries.where(
+          (entry) => _rateEditSnapshot[entry.key] != entry.value,
+        ),
+      );
+      final updatedProject = project.copyWith(
+        additionalItemRateOverrides: {
+          ...?project.additionalItemRateOverrides,
+          ...changedRates,
+        },
+        updatedAt: DateTime.now(),
+      );
+      final userUid =
+          ref.read(currentUserProvider).asData?.value?.id ?? 'current';
+      await ref
+          .read(projectRepositoryProvider)
+          .updateProjectWithVersion(
+            before: project,
+            after: updatedProject,
+            userUid: userUid,
+          );
+
+      if (!mounted) return;
+      setState(() {
+        _isEditingRates = false;
+        _isSavingRates = false;
+        _rateEditSnapshot = const {};
+        if (!_hasLocalEdits) _unsavedRows.clear();
+        _hydratedProjectKey = projectKey;
+        _hydratedRowsSignature = null;
+      });
+      ref.invalidate(watchProjectsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Rates saved for this project and shared with its users.',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSavingRates = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save project rates: $error'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  void _startRateEditing() {
+    setState(() {
+      _rateEditSnapshot = _currentRateOverrides();
+      _isEditingRates = true;
+    });
+  }
+
+  void _cancelRateEditing() {
+    setState(() {
+      _categories = _categories.map((category) {
+        return category.copyWith(
+          items: category.items.map((item) {
+            final originalRate = _rateEditSnapshot[item.id];
+            return originalRate == null
+                ? item
+                : item.copyWith(rate: originalRate);
+          }).toList(),
+        );
+      }).toList();
+      _isEditingRates = false;
+      _rateEditSnapshot = const {};
+    });
     if (_hasLocalEdits) {
+      _updateUnsavedRows();
+    } else {
+      setState(() => _unsavedRows.clear());
+    }
+  }
+
+  Future<void> _refreshSavedData() async {
+    if (_hasLocalEdits || _isEditingRates) {
       final discardEdits = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -126,6 +229,8 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
       _initializeCategories();
       _unsavedRows.clear();
       _hasLocalEdits = false;
+      _isEditingRates = false;
+      _rateEditSnapshot = const {};
       _hydratedProjectKey = null;
       _hydratedRowsSignature = null;
     });
@@ -335,16 +440,22 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
   void _scheduleSavedRowsHydration(
     String projectKey,
     List<AdditionalItemRow> rows,
+    Map<String, double> projectRateOverrides,
   ) {
-    final signature = _rowsSignature(rows);
+    final signature =
+        '${_rowsSignature(rows)}#${_rateOverridesSignature(projectRateOverrides)}';
     if (_hasLocalEdits ||
+        _isEditingRates ||
         (_hydratedProjectKey == projectKey &&
             _hydratedRowsSignature == signature)) {
       return;
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _selectedProjectKey != projectKey || _hasLocalEdits) {
+      if (!mounted ||
+          _selectedProjectKey != projectKey ||
+          _hasLocalEdits ||
+          _isEditingRates) {
         return;
       }
       if (_hydratedProjectKey == projectKey &&
@@ -352,14 +463,26 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
         return;
       }
       setState(() {
-        _categories = _categoriesWithSavedRows(rows);
+        _categories = _categoriesWithSavedRows(
+          rows,
+          projectRateOverrides: projectRateOverrides,
+        );
         _hydratedProjectKey = projectKey;
         _hydratedRowsSignature = signature;
       });
     });
   }
 
-  List<CostCategory> _categoriesWithSavedRows(List<AdditionalItemRow> rows) {
+  String _rateOverridesSignature(Map<String, double> overrides) {
+    final entries = overrides.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return entries.map((entry) => '${entry.key}:${entry.value}').join('|');
+  }
+
+  List<CostCategory> _categoriesWithSavedRows(
+    List<AdditionalItemRow> rows, {
+    Map<String, double> projectRateOverrides = const {},
+  }) {
     final rowsById = <String, AdditionalItemRow>{};
     final rowsByCode = <String, AdditionalItemRow>{};
     for (final row in rows) {
@@ -383,11 +506,17 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
         final saved =
             rowsById[item.id] ??
             rowsByCode['${category.categoryNumber}:${item.code}'];
-        if (saved == null) return item;
+        final projectRate = projectRateOverrides[item.id];
+        if (saved == null) {
+          return projectRate == null ? item : item.copyWith(rate: projectRate);
+        }
         usedRowIds.add(saved.id);
         return item.copyWith(
           name: saved.inputs['name'] ?? item.name,
-          rate: double.tryParse(saved.inputs['rate'] ?? '') ?? item.rate,
+          rate:
+              projectRate ??
+              double.tryParse(saved.inputs['rate'] ?? '') ??
+              item.rate,
           quantity:
               double.tryParse(saved.inputs['quantity'] ?? '') ?? item.quantity,
           updatedAt: saved.updatedAt,
@@ -411,7 +540,10 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
             id: row.id,
             code: row.inputs['code']!,
             name: row.inputs['name']!,
-            rate: double.tryParse(row.inputs['rate'] ?? '') ?? 0,
+            rate:
+                projectRateOverrides[row.id] ??
+                double.tryParse(row.inputs['rate'] ?? '') ??
+                0,
             quantity: double.tryParse(row.inputs['quantity'] ?? '') ?? 0,
             isUserDefined: true,
             createdAt: row.createdAt,
@@ -427,13 +559,26 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedProjectKey = _selectedProjectKey;
+    final projectsAsync = ref.watch(watchProjectsProvider);
+    final projects = projectsAsync.asData?.value ?? const <Project>[];
+    final selectedProject = projects.cast<Project?>().firstWhere(
+      (project) => project?.projectKey == selectedProjectKey,
+      orElse: () => null,
+    );
+    final projectRateOverrides =
+        selectedProject?.additionalItemRateOverrides ??
+        const <String, double>{};
     if (selectedProjectKey != null) {
       final savedRowsAsync = ref.watch(
         additionalItemRowsProvider(selectedProjectKey),
       );
       final savedRows = savedRowsAsync.asData?.value;
       if (savedRows != null) {
-        _scheduleSavedRowsHydration(selectedProjectKey, savedRows);
+        _scheduleSavedRowsHydration(
+          selectedProjectKey,
+          savedRows,
+          projectRateOverrides,
+        );
       }
     }
     final screenWidth = MediaQuery.of(context).size.width;
@@ -501,6 +646,8 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                               _initializeCategories();
                               _unsavedRows.clear();
                               _hasLocalEdits = false;
+                              _isEditingRates = false;
+                              _rateEditSnapshot = const {};
                               _hydratedProjectKey = null;
                               _hydratedRowsSignature = null;
                             });
@@ -562,7 +709,11 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                     children: [
                       CostCategoryCard(
                         category: category,
+                        allowRateEditing: _isEditingRates,
                         onCategoryUpdated: _updateCategory,
+                        onLocalContentChanged: () {
+                          setState(() => _hasLocalEdits = true);
+                        },
                         onItemDeleted: _deleteItem,
                       ),
                       SizedBox(height: AppTheme.spacing16),
@@ -599,6 +750,8 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _buildHeaderCard(screenWidth, isDark, borderColor),
+          SizedBox(height: AppTheme.spacing16),
           // Project Live Summary (top)
           ProjectLiveSummaryCard(
             projectKey: _selectedProjectKey!,
@@ -611,7 +764,11 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
               children: [
                 CostCategoryCard(
                   category: category,
+                  allowRateEditing: _isEditingRates,
                   onCategoryUpdated: _updateCategory,
+                  onLocalContentChanged: () {
+                    setState(() => _hasLocalEdits = true);
+                  },
                   onItemDeleted: _deleteItem,
                 ),
                 SizedBox(height: AppTheme.spacing16),
@@ -637,7 +794,6 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Column(
@@ -664,12 +820,50 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
               ),
               IconButton.filledTonal(
                 tooltip: 'Refresh saved data',
-                onPressed: _refreshSavedData,
+                onPressed: _isSavingRates ? null : _refreshSavedData,
                 icon: const Icon(Icons.refresh),
               ),
-              SizedBox(width: AppTheme.spacing16),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (_isEditingRates) ...[
+                OutlinedButton.icon(
+                  onPressed: _isSavingRates ? null : _cancelRateEditing,
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Cancel Rates'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: _isSavingRates ? null : _saveProjectRates,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryBlue,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: _isSavingRates
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.save, size: 16),
+                  label: const Text('Save Rates'),
+                ),
+              ] else
+                OutlinedButton.icon(
+                  onPressed: _startRateEditing,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit Rates'),
+                ),
               ElevatedButton.icon(
-                onPressed: _saveAllEntries,
+                onPressed: _isSavingRates || _isEditingRates
+                    ? null
+                    : _saveAllEntries,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.success,
                   foregroundColor: Colors.white,
@@ -715,6 +909,8 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                   _initializeCategories();
                   _unsavedRows.clear();
                   _hasLocalEdits = false;
+                  _isEditingRates = false;
+                  _rateEditSnapshot = const {};
                   _hydratedProjectKey = null;
                   _hydratedRowsSignature = null;
                 });

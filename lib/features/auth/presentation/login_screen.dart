@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -20,15 +21,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _rememberMe = false;
   String? _errorMessage;
+
+  static const _rememberMeKey = 'remember_me_enabled';
+  static const _rememberedUsernameKey = 'remembered_username';
 
   @override
   void initState() {
     super.initState();
+    _loadRememberedLogin();
     // Autofocus on username
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _usernameFocus.requestFocus();
     });
+  }
+
+  Future<void> _loadRememberedLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rememberMe = prefs.getBool(_rememberMeKey) ?? false;
+    if (!mounted) return;
+    setState(() {
+      _rememberMe = rememberMe;
+      if (rememberMe) {
+        _usernameController.text =
+            prefs.getString(_rememberedUsernameKey) ?? '';
+      }
+    });
+  }
+
+  Future<void> _setRememberMe(bool value) async {
+    setState(() => _rememberMe = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_rememberMeKey, value);
+    if (!value) await prefs.remove(_rememberedUsernameKey);
   }
 
   @override
@@ -59,7 +85,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .signIn(
             username: _usernameController.text.trim(),
             password: _passwordController.text,
+            rememberMe: _rememberMe,
           );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_rememberMeKey, _rememberMe);
+      if (_rememberMe) {
+        await prefs.setString(
+          _rememberedUsernameKey,
+          _usernameController.text.trim(),
+        );
+      } else {
+        await prefs.remove(_rememberedUsernameKey);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -290,6 +327,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textInputAction: TextInputAction.done,
                     ),
                     const SizedBox(height: AppTheme.spacing24),
+
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CheckboxListTile(
+                        value: _rememberMe,
+                        onChanged: _isLoading
+                            ? null
+                            : (value) {
+                                if (value != null) _setRememberMe(value);
+                              },
+                        title: const Text('Remember me'),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacing8),
 
                     // Login button
                     SizedBox(

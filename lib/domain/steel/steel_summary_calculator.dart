@@ -182,7 +182,7 @@ class SteelSummaryCalculator {
       final treatment = row.inputs['Type of Surface Treatment'] ?? '';
       if (treatment == '1') {
         zpMass += mass;
-      } else if (treatment == 'g') {
+      } else if (treatment == 'g' || treatment == 'd') {
         hdgMass += mass;
       } else if (treatment == '3') {
         ps3Mass += mass;

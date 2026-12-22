@@ -372,10 +372,10 @@ class _SteelRateCardScreenState extends ConsumerState<SteelRateCardScreen> {
                       ? (section.areaPerM / section.kgPerM) * 1000
                       : 0.0;
 
-                  // Calculate mark up (assuming 8% default)
-                  final markUpPercent = 8.0;
-                  final cwMarkUp = section.ratePerTonne * (markUpPercent / 100);
-                  final markUpDollar = cwMarkUp;
+                  // Keep the shown markup aligned with steel calculations.
+                  final markUpPercent = SteelSection.markUpPercent;
+                  final cwMarkUp = section.markUpDollarPerTonne;
+                  final markUpDollar = section.markUpDollarPerTonne;
 
                   return DataRow(
                     cells: [

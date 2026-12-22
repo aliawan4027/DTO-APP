@@ -41,9 +41,6 @@ class SteelCalculator {
     final indirectCostRate = projectRates?['indirect'] ?? rates.indirect;
     final labourRatePerHour =
         projectRates?['fabricationComplexity'] ?? rates.fabricationRate;
-    final installationCostRate =
-        projectRates?['installationCost'] ?? 0.0; // Installation Cost per tonne
-
     // Check preconditions for section
     if (section == null) {
       needsHints['Mat Type'] = 'Section';
@@ -110,8 +107,9 @@ class SteelCalculator {
     // S.AREA/W/CONN = Surface Area Incl W (Surface Area × massIncludingW multiplier)
     final lm = surfaceAreaIncW;
 
-    // Material rate comes from the selected Steel Rate Card section row.
-    final materialCostPerTon = section.ratePerTonne;
+    // The Steel Rate Card's material rate is its base rate plus the displayed
+    // dollar markup for the selected section.
+    final materialCostPerTon = section.materialRatePerTonne;
     final materialCost = materialCostPerTon * massIncW;
 
     final boltsCost = rates.bolts * massIncW;
@@ -135,11 +133,10 @@ class SteelCalculator {
         : 0;
 
     double galvCost = 0;
-    if (treatment == 'g' || treatment == 'd') {
-      final galvanizingRate = unitLength >= 9.5
-          ? SteelRates.doubleDipGalvRatePerTonne
-          : SteelRates.singleDipGalvRatePerTonne;
-      galvCost = massIncW * galvanizingRate;
+    if (treatment == 'g') {
+      galvCost = massIncW * SteelRates.singleDipGalvRatePerTonne;
+    } else if (treatment == 'd') {
+      galvCost = massIncW * SteelRates.doubleDipGalvRatePerTonne;
     } else if (treatment == 'f') {
       galvCost = massIncW * (projectRates?['fireRatingRate'] ?? 0);
     }
@@ -155,9 +152,6 @@ class SteelCalculator {
 
     // Surface treatment total (sum of all coatings)
     final surfaceTreatment = coat1Cost + coat2Cost + coat3Cost + galvCost;
-
-    // Keep the separate installation display field based on weighted mass.
-    final installCost = massIncW * installationCostRate;
 
     final costTotal =
         materialCost +
@@ -204,7 +198,6 @@ class SteelCalculator {
       indirectCosts: indirectCost,
       deliveryLoad: deliveryLoad,
       delivery: deliveryCost,
-      installCost: installCost,
       costTotal: costTotal,
       needsHints: needsHints,
     );
@@ -236,7 +229,6 @@ class SteelCalculator {
       indirectCosts: checkValue,
       deliveryLoad: checkValue,
       delivery: checkValue,
-      installCost: checkValue,
       costTotal: checkValue,
       needsHints: hints,
     );

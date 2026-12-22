@@ -13,7 +13,11 @@ abstract class AuthRepository {
   /// Sign in with username and password
   /// Returns the authenticated user on success
   /// Throws an exception with user-friendly message on failure
-  Future<AppUser> signIn({required String username, required String password});
+  Future<AppUser> signIn({
+    required String username,
+    required String password,
+    bool rememberMe = false,
+  });
 
   /// Sign out the current user
   Future<void> signOut();
