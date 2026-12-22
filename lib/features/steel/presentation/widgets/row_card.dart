@@ -349,9 +349,9 @@ class _RowCardState extends ConsumerState<RowCard> {
                                         .needsHints['MATERIAL COST Total'],
                                   ),
                                   CalculatedCell(
-                                    label: 'BOLTs Cost',
+                                    label: 'Bolt Cost',
                                     value: calculated.boltsCost,
-                                    hint: calculated.needsHints['BOLTs Cost'],
+                                    hint: calculated.needsHints['Bolt Cost'],
                                   ),
                                   CalculatedCell(
                                     label: 'PROCESSING',
@@ -369,6 +369,10 @@ class _RowCardState extends ConsumerState<RowCard> {
                                     value: calculated.fabricationCost,
                                     hint: calculated
                                         .needsHints[r'FABRICATION COST $'],
+                                  ),
+                                  CalculatedCell(
+                                    label: 'Rolling / Precambering',
+                                    value: calculated.rollingCost,
                                   ),
                                   CalculatedCell(
                                     label: '1 COAT',

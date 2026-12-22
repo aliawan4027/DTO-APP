@@ -49,14 +49,18 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
         Map<String, double>? projectRates;
         if (project != null) {
           projectRates = {
-            'weldAllowance': project.weldAllowanceMultiplier ?? 1.15,
-            'processing': project.processingRate ?? 350.0,
-            'totalHrs': project.totalHrsMultiplier ?? 20.0,
-            'indirect': project.indirectCostRate ?? 450.0,
-            'installationCost': project.installationCostRate ?? 0.0,
-            'installationMargin': project.installationCategory == 'CC3'
-                ? 0.15
-                : 0.0,
+            if (project.massIncludingWMultiplier != null)
+              'massIncludingW': project.massIncludingWMultiplier!,
+            if (project.processingRate != null)
+              'processing': project.processingRate!,
+            if (project.totalHrsMultiplier != null)
+              'totalHrs': project.totalHrsMultiplier!,
+            if (project.fabricationComplexity != null)
+              'fabricationComplexity': project.fabricationComplexity!,
+            if (project.indirectCostRate != null)
+              'indirect': project.indirectCostRate!,
+            if (project.installationCostRate != null)
+              'installationCost': project.installationCostRate!,
           };
         }
         if (summary != null) {
@@ -206,10 +210,11 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       ('Mass\nIncl W', 65.0),
       ('S.AREA/\nW/CONN', 55.0),
       ('Mat\nCost', 65.0),
-      ('Rate\n\$/t', 55.0),
+      ('Bolt\nCost', 55.0),
       ('Process', 65.0),
       ('Man\nHrs', 50.0),
       ('Feb/\nCost', 65.0),
+      ('Rolling /\nPrecambering', 65.0),
       ('Coat1', 60.0),
       ('Coat2', 60.0),
       ('Coat3', 60.0),
@@ -605,8 +610,8 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
     double tSLen = 0, tKgM = 0, tAreaM = 0, tMass = 0;
     double tSurfArea = 0, tMassInclW = 0, tLM = 0;
     double tMatCost = 0, tBolts = 0, tProcess = 0, tHrs = 0;
-    double tFabric = 0, tCoat1 = 0, tCoat2 = 0, tCoat3 = 0;
-    double tGalv = 0, tIndirect = 0, tDelLoad = 0, tCost = 0;
+    double tFabric = 0, tRolling = 0, tCoat1 = 0, tCoat2 = 0, tCoat3 = 0;
+    double tGalv = 0, tIndirect = 0, tCost = 0;
 
     for (final row in rows) {
       final sectionName = (row as SteelRow).inputs[SteelRow.steelSection] ?? '';
@@ -635,15 +640,18 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       if (c.totalHours is num) tHrs += (c.totalHours as num).toDouble();
       if (c.fabricationCost is num)
         tFabric += (c.fabricationCost as num).toDouble();
+      if (c.rollingCost is num) tRolling += (c.rollingCost as num).toDouble();
       if (c.coat1 is num) tCoat1 += (c.coat1 as num).toDouble();
       if (c.coat2 is num) tCoat2 += (c.coat2 as num).toDouble();
       if (c.coat3 is num) tCoat3 += (c.coat3 as num).toDouble();
       if (c.galv is num) tGalv += (c.galv as num).toDouble();
       if (c.indirectCosts is num)
         tIndirect += (c.indirectCosts as num).toDouble();
-      if (c.deliveryLoad is num) tDelLoad += (c.deliveryLoad as num).toDouble();
       if (c.costTotal is num) tCost += (c.costTotal as num).toDouble();
     }
+    final tDelLoad = rates.loadSize > 0
+        ? (tMassInclW / rates.loadSize).ceilToDouble()
+        : 0.0;
 
     final ts = TextStyle(
       fontSize: 11,
@@ -674,12 +682,13 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
           _buildTotalCell('\$${tProcess.toStringAsFixed(0)}', 65.0, ts),
           _buildTotalCell(tHrs.toStringAsFixed(2), 50.0, ts),
           _buildTotalCell('\$${tFabric.toStringAsFixed(0)}', 65.0, ts),
+          _buildTotalCell('\$${tRolling.toStringAsFixed(0)}', 65.0, ts),
           _buildTotalCell('\$${tCoat1.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('\$${tCoat2.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('\$${tCoat3.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('\$${tGalv.toStringAsFixed(0)}', 55.0, ts),
           _buildTotalCell('\$${tIndirect.toStringAsFixed(0)}', 65.0, ts),
-          _buildTotalCell('\$${tDelLoad.toStringAsFixed(0)}', 60.0, ts),
+          _buildTotalCell(tDelLoad.toStringAsFixed(0), 60.0, ts),
           _buildTotalCell('\$${tCost.toStringAsFixed(0)}', 60.0, ts),
           _buildTotalCell('', 90.0, ts), // Comments
           _buildTotalCell('', 60.0, ts), // Actions
@@ -722,8 +731,8 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
     double gtSLen = 0, gtKgM = 0, gtAreaM = 0, gtMass = 0;
     double gtSurfArea = 0, gtMassInclW = 0, gtLM = 0;
     double gtMatCost = 0, gtBolts = 0, gtProcess = 0, gtHrs = 0;
-    double gtFabric = 0, gtCoat1 = 0, gtCoat2 = 0, gtCoat3 = 0;
-    double gtGalv = 0, gtIndirect = 0, gtDelLoad = 0, gtCost = 0;
+    double gtFabric = 0, gtRolling = 0, gtCoat1 = 0, gtCoat2 = 0, gtCoat3 = 0;
+    double gtGalv = 0, gtIndirect = 0, gtCost = 0;
 
     for (final row in allRows) {
       final sectionName = (row as SteelRow).inputs[SteelRow.steelSection] ?? '';
@@ -752,16 +761,18 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
       if (c.totalHours is num) gtHrs += (c.totalHours as num).toDouble();
       if (c.fabricationCost is num)
         gtFabric += (c.fabricationCost as num).toDouble();
+      if (c.rollingCost is num) gtRolling += (c.rollingCost as num).toDouble();
       if (c.coat1 is num) gtCoat1 += (c.coat1 as num).toDouble();
       if (c.coat2 is num) gtCoat2 += (c.coat2 as num).toDouble();
       if (c.coat3 is num) gtCoat3 += (c.coat3 as num).toDouble();
       if (c.galv is num) gtGalv += (c.galv as num).toDouble();
       if (c.indirectCosts is num)
         gtIndirect += (c.indirectCosts as num).toDouble();
-      if (c.deliveryLoad is num)
-        gtDelLoad += (c.deliveryLoad as num).toDouble();
       if (c.costTotal is num) gtCost += (c.costTotal as num).toDouble();
     }
+    final gtDelLoad = rates.loadSize > 0
+        ? (gtMassInclW / rates.loadSize).ceilToDouble()
+        : 0.0;
 
     final hStyle = TextStyle(
       color: Colors.white,
@@ -831,10 +842,13 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
                   DataColumn(label: Text('Mass Incl W', style: hStyle)),
                   DataColumn(label: Text('S.AREA/W/CONN', style: hStyle)),
                   DataColumn(label: Text('Material Cost', style: hStyle)),
-                  DataColumn(label: Text('Rate \$/t', style: hStyle)),
+                  DataColumn(label: Text('Bolt Cost', style: hStyle)),
                   DataColumn(label: Text('Processing', style: hStyle)),
                   DataColumn(label: Text('Man Hours', style: hStyle)),
                   DataColumn(label: Text('Feb/Cost', style: hStyle)),
+                  DataColumn(
+                    label: Text('Rolling/Precambering', style: hStyle),
+                  ),
                   DataColumn(label: Text('1 Coat', style: hStyle)),
                   DataColumn(label: Text('2 Coat', style: hStyle)),
                   DataColumn(label: Text('3 Coat', style: hStyle)),
@@ -882,6 +896,12 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
                         Text('\$${gtFabric.toStringAsFixed(0)}', style: vStyle),
                       ),
                       DataCell(
+                        Text(
+                          '\$${gtRolling.toStringAsFixed(0)}',
+                          style: vStyle,
+                        ),
+                      ),
+                      DataCell(
                         Text('\$${gtCoat1.toStringAsFixed(0)}', style: vStyle),
                       ),
                       DataCell(
@@ -900,10 +920,7 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
                         ),
                       ),
                       DataCell(
-                        Text(
-                          '\$${gtDelLoad.toStringAsFixed(0)}',
-                          style: vStyle,
-                        ),
+                        Text(gtDelLoad.toStringAsFixed(0), style: vStyle),
                       ),
                       DataCell(
                         Text(

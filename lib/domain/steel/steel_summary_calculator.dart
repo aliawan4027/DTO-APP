@@ -160,22 +160,18 @@ class SteelSummaryCalculator {
     double totalLmWelds = 0;
 
     for (final row in rows) {
-      // If no calculated snapshot, calculate on-the-fly
-      Map<String, dynamic> snapshot = row.calculatedSnapshot;
-      if (snapshot.isEmpty) {
-        // Calculate on the fly
-        final sectionName = row.inputs[SteelRow.steelSection] ?? '';
-        final section = sections.cast<SteelSection?>().firstWhere(
-          (s) => s?.designation == sectionName,
-          orElse: () => null,
-        );
-        final calculated = SteelCalculator.calculate(
-          inputs: row.inputs,
-          section: section,
-          rates: rates,
-        );
-        snapshot = calculated.toMap();
-      }
+      // Recalculate saved rows so summaries always use the current rate card
+      // formulas instead of older persisted calculation snapshots.
+      final sectionName = row.inputs[SteelRow.steelSection] ?? '';
+      final section = sections.cast<SteelSection?>().firstWhere(
+        (s) => s?.designation == sectionName,
+        orElse: () => null,
+      );
+      final snapshot = SteelCalculator.calculate(
+        inputs: row.inputs,
+        section: section,
+        rates: rates,
+      ).toMap();
 
       // Extract from calculated snapshot
       final massValue = snapshot['Mass (T) Incl W'];
@@ -196,13 +192,13 @@ class SteelSummaryCalculator {
       totalMaterial += _toDouble(snapshot['MATERIAL COST Total']);
 
       // Bolts
-      totalBolts += _toDouble(snapshot['BOLTs Cost']);
+      totalBolts += _toDouble(snapshot['Bolt Cost']);
 
       // Processing
       totalProcessing += _toDouble(snapshot['PROCESSING Cost']);
 
       // Fabrication
-      totalFabrication += _toDouble(snapshot[r'FABRICATION COST $']);
+      totalFabrication += _toDouble(snapshot['Feb/Cost']);
 
       // Indirect
       totalIndirect += _toDouble(snapshot['In-Direct Costs']);

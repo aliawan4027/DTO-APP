@@ -15,7 +15,7 @@ class SteelCalculator {
   }
 
   /// Calculate one row: inputs + section + rates -> CalculatedRow
-  /// projectRates: Optional project-specific multipliers (weldAllowance, massIncludingW, processing, totalHrs, indirect, fabricationComplexity, installationMargin)
+  /// projectRates: optional project overrides for allowances and rates.
   static CalculatedRow calculate({
     required Map<String, String> inputs,
     required SteelSection? section,
@@ -32,24 +32,17 @@ class SteelCalculator {
     // Treatment code (empty, "1", "2", "3", "g", "d")
     final treatment = inputs[SteelRow.treatment] ?? '';
 
-    // Project-specific rates with defaults
-    final weldAllowanceMultiplier = projectRates?['weldAllowance'] ?? 1.15;
-    final massIncludingWMultiplier = projectRates?['massIncludingW'] ?? 1.15;
-    final processingRate =
-        projectRates?['processing'] ?? 350.0; // Default: Simple
-    final totalHrsMultiplier = projectRates?['totalHrs'] ?? 20.0;
-    final indirectCostRate = projectRates?['indirect'] ?? 450.0;
-    final fabricationComplexity =
-        projectRates?['fabricationComplexity'] ??
-        100.0; // Default: Simple (100)
-    final installationMargin =
-        projectRates?['installationMargin'] ?? 0.0; // 0.0 for CC2, 0.15 for CC3
+    // Project overrides take precedence; otherwise use the configured rates.
+    final massIncludingWMultiplier =
+        projectRates?['massIncludingW'] ?? rates.weldAllowance;
+    final processingRate = projectRates?['processing'] ?? rates.processing;
+    final totalHrsMultiplier =
+        projectRates?['totalHrs'] ?? rates.fabricationHours;
+    final indirectCostRate = projectRates?['indirect'] ?? rates.indirect;
+    final labourRatePerHour =
+        projectRates?['fabricationComplexity'] ?? rates.fabricationRate;
     final installationCostRate =
         projectRates?['installationCost'] ?? 0.0; // Installation Cost per tonne
-    final matrixFabricationRate = projectRates?['fabricationRate'];
-    final matrixHrsRate = projectRates?['hrsRate'];
-    final matrixInstallationMargin = projectRates?['installationMarginRate'];
-    final overallProfitMargin = projectRates?['overallProfitMarginRate'] ?? 0.0;
 
     // Check preconditions for section
     if (section == null) {
@@ -73,7 +66,7 @@ class SteelCalculator {
       if (!isPlate) {
         needsHints['Mass (T)'] = 'QTY, Unit Length';
         needsHints[r'MATERIAL COST Total'] = 'Section, QTY, Unit Length, h/mem';
-        needsHints['BOLTs Cost'] = 'Section, QTY, Unit Length, h/mem';
+        needsHints['Bolt Cost'] = 'Section, QTY, Unit Length';
         needsHints['PROCESSING Cost'] = 'Section, QTY, Unit Length, h/mem';
         needsHints['Total hrs'] = 'Section, QTY, Unit Length, h/mem';
         needsHints[r'FABRICATION COST $'] = 'Section, QTY, Unit Length, h/mem';
@@ -102,14 +95,14 @@ class SteelCalculator {
     // AREA/M from steel section
     final areaPerM = section.areaPerM;
 
-    // MASS(T) = KG/M X λ Length / 1000
+    // For plates, λ Length stores total area and kgPerM is the section's kg/m².
     final mass = kgPerM * sLength / 1000;
 
-    // SURFACE AREA = AREA/M X λ Length
-    final surfaceArea = areaPerM * sLength;
+    // Plate area-per-tonne is multiplied by net weight. Other sections use
+    // their surface area per metre from the selected Steel Rate Card row.
+    final surfaceArea = isPlate ? mass * areaPerM : areaPerM * sLength;
 
-    // Mass(T) Incl W = MASS(T) X weldAllowanceMultiplier (default 1.15)
-    final massIncW = mass * weldAllowanceMultiplier;
+    final massIncW = mass * massIncludingWMultiplier;
 
     // Surface Area Incl W (using same multiplier)
     final surfaceAreaIncW = surfaceArea * massIncludingWMultiplier;
@@ -117,86 +110,63 @@ class SteelCalculator {
     // S.AREA/W/CONN = Surface Area Incl W (Surface Area × massIncludingW multiplier)
     final lm = surfaceAreaIncW;
 
-    // HRS Rate from the matrix is the material rate when available.
-    final materialCostPerTon = matrixHrsRate ?? section.ratePerTonne;
+    // Material rate comes from the selected Steel Rate Card section row.
+    final materialCostPerTon = section.ratePerTonne;
     final materialCost = materialCostPerTon * massIncW;
 
-    // Rate $/t = ratePerTonne from steel section (admin value)
-    final boltsCost = section.ratePerTonne;
+    final boltsCost = rates.bolts * massIncW;
 
-    // PROCESSING COST = processingRate X MASS(T) (project-specific, default 350 for Simple complexity)
-    final processingCost = processingRate * mass;
+    final processingCost = processingRate * massIncW;
 
-    // TOTAL HRS = MASS(T) X totalHrsMultiplier (project-specific, default 20)
-    final totalHours = mass * totalHrsMultiplier;
+    final totalHours = massIncW * totalHrsMultiplier;
 
-    // Admin cost-matrix HRS and fabrication rates apply per tonne. Keep the
-    // previous project complexity calculation when no matrix rate is supplied.
-    final fabricationCost = matrixFabricationRate == null
-        ? totalHours * fabricationComplexity
-        : mass * matrixFabricationRate;
+    final fabricationCost = totalHours * labourRatePerHour;
 
-    // 1 COAT = 750 X MASS(T)
     final coat1Cost = treatment == '1'
-        ? (projectRates?['zpRate'] ?? 750) * mass
+        ? (projectRates?['zpRate'] ?? rates.coat1) * massIncW
         : 0;
 
-    // 2 COAT = 1200 X MASS(T)
     final coat2Cost = treatment == '2'
-        ? (projectRates?['hdgRate'] ?? 1200) * mass
+        ? (projectRates?['twoCoatRate'] ?? rates.coat2) * massIncW
         : 0;
 
-    // 3 COAT = 3600 X MASS(T)
     final coat3Cost = treatment == '3'
-        ? (projectRates?['threeCoatRate'] ?? 3600) * mass
+        ? (projectRates?['threeCoatRate'] ?? rates.coat3) * massIncW
         : 0;
 
-    // GALV = IF UNIT LENGTH > 9.5 THEN MASS(T) X 2325 ELSE MASS(T) X 1550
     double galvCost = 0;
-    if (treatment == 'g') {
-      galvCost =
-          mass * (projectRates?['hdgRate'] ?? (unitLength > 9.5 ? 2325 : 1550));
-    } else if (treatment == 'd') {
-      galvCost = mass * (projectRates?['hdgRate'] ?? 2325);
+    if (treatment == 'g' || treatment == 'd') {
+      final galvanizingRate = unitLength >= 9.5
+          ? rates.galvLong
+          : rates.galvShort;
+      galvCost = massIncW * galvanizingRate;
     } else if (treatment == 'f') {
-      galvCost = mass * (projectRates?['fireRatingRate'] ?? 2325);
+      galvCost = massIncW * (projectRates?['fireRatingRate'] ?? 0);
     }
 
-    // INDIRECT COST = MASS(T) X indirectCostRate (project-specific, default 450)
-    final indirectCost = mass * indirectCostRate;
+    final indirectCost = massIncW * indirectCostRate;
 
-    // DELIVERY LOAD = MASS(T) / 8 (rounded up to nearest whole number)
-    final deliveryLoad = mass > 0 ? (mass / 8).ceilToDouble() : 0.0;
+    // Rows contribute fractional loads; round only after summing the project.
+    final deliveryLoad = rates.loadSize > 0 ? massIncW / rates.loadSize : 0.0;
 
     // DELIVERY = (leave empty for now as per requirement)
     final deliveryCost = 0.0;
+    final rollingCost = _parseNumber(inputs[SteelRow.rollingCamber]);
 
     // Surface treatment total (sum of all coatings)
     final surfaceTreatment = coat1Cost + coat2Cost + coat3Cost + galvCost;
 
-    // Installation cost (sum of processing, bolts, and fabrication)
-    final installationBase = processingCost + boltsCost + fabricationCost;
-
-    // Project installation margin and the matrix margin are percentages of
-    // the installation base, as represented in the cost matrix source sheet.
-    final matrixInstallationMarginPercent =
-        (matrixInstallationMargin ?? 0) / 100;
-    final installationMultiplier = matrixInstallationMargin == null
-        ? 1 + installationMargin
-        : 1 + matrixInstallationMarginPercent;
-    final installationCostTotal = installationBase * installationMultiplier;
-
-    // Install/Cost = Mass(T) 1.15 × Installation Cost (per T)
+    // Keep the separate installation display field based on weighted mass.
     final installCost = massIncW * installationCostRate;
 
-    // Apply overall profit margin to the complete pre-profit project cost.
-    final costBeforeProfit =
-        indirectCost +
+    final costTotal =
+        materialCost +
+        boltsCost +
+        processingCost +
+        fabricationCost +
         surfaceTreatment +
-        installationCostTotal +
-        installCost +
-        materialCost;
-    final costTotal = costBeforeProfit * (1 + overallProfitMargin / 100);
+        rollingCost +
+        indirectCost;
 
     // Check if all needed fields are ready
     final ready = qty > 0 && unitLength > 0 && (!isPlate || unitWidth > 0);
@@ -226,6 +196,7 @@ class SteelCalculator {
       processingCost: processingCost,
       totalHours: totalHours,
       fabricationCost: fabricationCost,
+      rollingCost: rollingCost,
       coat1: coat1Cost,
       coat2: coat2Cost,
       coat3: coat3Cost,
@@ -257,6 +228,7 @@ class SteelCalculator {
       processingCost: checkValue,
       totalHours: checkValue,
       fabricationCost: checkValue,
+      rollingCost: checkValue,
       coat1: checkValue,
       coat2: checkValue,
       coat3: checkValue,

@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart' as file_picker;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/providers/steel_providers.dart';
 import '../../../../core/providers/project_provider.dart';
+import '../../../../core/providers/cost_matrix_provider.dart';
 import '../../../../domain/steel/steel_row.dart';
 import '../../../../domain/steel/steel_section.dart';
 import '../../../../domain/steel/steel_calculator.dart';
@@ -49,11 +50,65 @@ class ExportExcelButton extends ConsumerWidget {
       }
       final projects = projectsData as List;
       final sections = ref.read(steelSectionsProvider).value ?? [];
+      final costMatrix = ref.read(costMatrixProvider).valueOrNull;
 
       // Build project map
       final projectMap = <String, Project>{};
       for (final p in projects) {
         projectMap[p.projectKey] = p as Project;
+      }
+
+      final rowsByProject = <String, List<SteelRow>>{};
+      for (final row in rows) {
+        rowsByProject.putIfAbsent(row.projectKey, () => []).add(row);
+      }
+      final projectRatesByProject = <String, Map<String, double>>{};
+      for (final entry in projectMap.entries) {
+        final project = entry.value;
+        final projectRows = rowsByProject[entry.key] ?? const <SteelRow>[];
+        final rates =
+            ref.read(steelRatesProvider(entry.key)).value ?? SteelRates();
+        var projectMass = 0.0;
+        for (final row in projectRows) {
+          final section = sections.findByDesignation(
+            row.inputs[SteelRow.steelSection],
+          );
+          final calculated = SteelCalculator.calculate(
+            inputs: row.inputs,
+            section: section,
+            rates: rates,
+          );
+          if (calculated.mass is num) {
+            projectMass += (calculated.mass as num).toDouble();
+          }
+        }
+
+        final projectRates = <String, double>{
+          if (project.massIncludingWMultiplier != null)
+            'massIncludingW': project.massIncludingWMultiplier!,
+          if (project.processingRate != null)
+            'processing': project.processingRate!,
+          if (project.totalHrsMultiplier != null)
+            'totalHrs': project.totalHrsMultiplier!,
+          if (project.fabricationComplexity != null)
+            'fabricationComplexity': project.fabricationComplexity!,
+          if (project.indirectCostRate != null)
+            'indirect': project.indirectCostRate!,
+          if (project.installationCostRate != null)
+            'installationCost': project.installationCostRate!,
+        };
+        if (costMatrix != null) {
+          final band = costMatrix.bandFor(projectMass);
+          projectRates.addAll({
+            'processing': band.rate('processingCost'),
+            'indirect': band.rate('indirectCost'),
+            'zpRate': band.rate('zp'),
+            'threeCoatRate': band.rate('threeCoat'),
+            'fireRatingRate': band.rate('fireRating'),
+            'installationCost': band.rate('installationCost'),
+          });
+        }
+        projectRatesByProject[entry.key] = projectRates;
       }
 
       // Filter rows based on UI filters
@@ -137,10 +192,11 @@ class ExportExcelButton extends ConsumerWidget {
         'S.AREA/W/CONN',
         'MATERIAL COST \$/ton',
         'MATERIAL COST Total',
-        'Rate \$/t',
+        'Bolt Cost',
         'PROCESSING Cost',
         'Man Hours',
         'Feb/Cost',
+        'Rolling/Precambering Cost',
         '1 COAT',
         '2 COAT',
         '3 COAT',
@@ -181,6 +237,7 @@ class ExportExcelButton extends ConsumerWidget {
           inputs: row.inputs,
           section: section,
           rates: rates,
+          projectRates: projectRatesByProject[row.projectKey],
         );
 
         // Determine status
@@ -235,6 +292,7 @@ class ExportExcelButton extends ConsumerWidget {
           _formatCurrency(calculated.processingCost),
           _formatNumber(calculated.totalHours),
           _formatCurrency(calculated.fabricationCost),
+          _formatCurrency(calculated.rollingCost),
           _formatCurrency(calculated.coat1),
           _formatCurrency(calculated.coat2),
           _formatCurrency(calculated.coat3),

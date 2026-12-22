@@ -658,11 +658,6 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
         const Color(0xFFFF9800),
       ),
       (
-        'Mass(T) (1.15)',
-        _formatNumber(calculated.massIncW, decimals: 3),
-        const Color(0xFFFF9800),
-      ),
-      (
         'Install/Cost',
         _formatCurrency(calculated.installCost ?? 0),
         const Color(0xFF4CAF50),
@@ -678,7 +673,7 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
         const Color(0xFFE91E63),
       ), // Pink
       (
-        'Rate \$/t',
+        'Bolt Cost',
         _formatCurrency(calculated.boltsCost),
         const Color(0xFF795548),
       ), // Brown
@@ -697,6 +692,11 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
         _formatCurrency(calculated.fabricationCost),
         const Color(0xFF3F51B5),
       ), // Indigo
+      (
+        'Rolling / Precambering',
+        _formatCurrency(calculated.rollingCost),
+        const Color(0xFF795548),
+      ),
       (
         '1 Coat',
         _formatCurrency(calculated.coat1),

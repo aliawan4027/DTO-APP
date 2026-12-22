@@ -199,14 +199,18 @@ class SteelCalculatorWidget extends ConsumerWidget {
         Map<String, double>? projectRates;
         if (project != null) {
           projectRates = {
-            'weldAllowance': project.weldAllowanceMultiplier ?? 1.15,
-            'processing': project.processingRate ?? 350.0, // Default: Simple
-            'totalHrs': project.totalHrsMultiplier ?? 20.0,
-            'indirect': project.indirectCostRate ?? 450.0,
-            'installationCost': project.installationCostRate ?? 0.0,
-            'installationMargin': project.installationCategory == 'CC3'
-                ? 0.15
-                : 0.0,
+            if (project.massIncludingWMultiplier != null)
+              'massIncludingW': project.massIncludingWMultiplier!,
+            if (project.processingRate != null)
+              'processing': project.processingRate!,
+            if (project.totalHrsMultiplier != null)
+              'totalHrs': project.totalHrsMultiplier!,
+            if (project.fabricationComplexity != null)
+              'fabricationComplexity': project.fabricationComplexity!,
+            if (project.indirectCostRate != null)
+              'indirect': project.indirectCostRate!,
+            if (project.installationCostRate != null)
+              'installationCost': project.installationCostRate!,
           };
         }
         if (summary != null) {

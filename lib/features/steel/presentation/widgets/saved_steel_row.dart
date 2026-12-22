@@ -96,6 +96,7 @@ class SavedSteelRow extends ConsumerWidget {
     final processingCost = _formatValue(calculated.processingCost);
     final totalHours = _formatValue(calculated.totalHours);
     final fabricationCost = _formatValue(calculated.fabricationCost);
+    final rollingCost = _formatValue(calculated.rollingCost);
     final coat1 = _formatValue(calculated.coat1);
     final coat2 = _formatValue(calculated.coat2);
     final coat3 = _formatValue(calculated.coat3);
@@ -125,6 +126,7 @@ class SavedSteelRow extends ConsumerWidget {
       55.0,
       65.0,
       50.0,
+      65.0,
       65.0,
       60.0,
       60.0,
@@ -159,6 +161,7 @@ class SavedSteelRow extends ConsumerWidget {
       processingCost,
       totalHours,
       fabricationCost,
+      rollingCost,
       coat1,
       coat2,
       coat3,

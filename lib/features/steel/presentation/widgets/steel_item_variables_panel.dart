@@ -42,9 +42,9 @@ class SteelItemVariablesPanel extends ConsumerWidget {
             'Fabrication rate / hour',
             _currency(rates.fabricationRate),
           ),
-          _buildVariable(context, 'Coating 1 / m²', _currency(rates.coat1)),
-          _buildVariable(context, 'Coating 2 / m²', _currency(rates.coat2)),
-          _buildVariable(context, 'Coating 3 / m²', _currency(rates.coat3)),
+          _buildVariable(context, 'Coating 1 / tonne', _currency(rates.coat1)),
+          _buildVariable(context, 'Coating 2 / tonne', _currency(rates.coat2)),
+          _buildVariable(context, 'Coating 3 / tonne', _currency(rates.coat3)),
           _buildVariable(
             context,
             'Galvanising / tonne',

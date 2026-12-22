@@ -1,4 +1,4 @@
-/// Result of calculating one steel row - all 24 calculated fields
+/// Result of calculating one steel row.
 class CalculatedRow {
   final String matType; // "BHP", "PL", "RHS&Pipe", "WB" or CHECK
   final dynamic sLength; // m or CHECK
@@ -12,10 +12,11 @@ class CalculatedRow {
   lm; // S.AREA/W/CONN = Surface Area × massIncludingW multiplier (1.15) or CHECK
   final dynamic materialCostPerTon; // $/T or CHECK
   final dynamic materialCostTotal; // $ or CHECK
-  final dynamic boltsCost; // Rate $/t from steel section or CHECK
+  final dynamic boltsCost; // Bolt cost from the configured per-tonne rate
   final dynamic processingCost; // $ or CHECK
   final dynamic totalHours; // Man Hours or CHECK
   final dynamic fabricationCost; // Feb/Cost or CHECK
+  final dynamic rollingCost; // Manual rolling / precambering amount or CHECK
   final dynamic coat1; // $ or CHECK
   final dynamic coat2; // $ or CHECK
   final dynamic coat3; // $ or CHECK
@@ -46,6 +47,7 @@ class CalculatedRow {
     required this.processingCost,
     required this.totalHours,
     required this.fabricationCost,
+    required this.rollingCost,
     required this.coat1,
     required this.coat2,
     required this.coat3,
@@ -75,6 +77,7 @@ class CalculatedRow {
     processingCost,
     totalHours,
     fabricationCost,
+    rollingCost,
     coat1,
     coat2,
     coat3,
@@ -100,10 +103,11 @@ class CalculatedRow {
       'S.AREA/W/CONN',
       r'MATERIAL COST $/ton',
       'MATERIAL COST Total',
-      'Rate \$/t',
+      'Bolt Cost',
       'PROCESSING Cost',
       'Man Hours',
       'Feb/Cost',
+      'Rolling/Precambering Cost',
       '1 COAT',
       '2 COAT',
       '3 COAT',
@@ -147,7 +151,7 @@ class CalculatedRow {
         return materialCostPerTon;
       case 'MATERIAL COST Total':
         return materialCostTotal;
-      case 'Rate \$/t':
+      case 'Bolt Cost':
         return boltsCost;
       case 'PROCESSING Cost':
         return processingCost;
@@ -155,6 +159,8 @@ class CalculatedRow {
         return totalHours;
       case 'Feb/Cost':
         return fabricationCost;
+      case 'Rolling/Precambering Cost':
+        return rollingCost;
       case '1 COAT':
         return coat1;
       case '2 COAT':

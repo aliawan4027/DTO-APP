@@ -110,7 +110,7 @@ class CalculatorReferenceLayout extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           CalculatorReferencePanel(
-            title: 'ITEM VARIABLES',
+            title: 'COST MATRIX RESULTS',
             child: itemVariables,
           ),
           const SizedBox(height: 10),
@@ -140,7 +140,7 @@ class CalculatorReferenceLayout extends StatelessWidget {
         Expanded(
           flex: 3,
           child: CalculatorReferencePanel(
-            title: 'ITEM VARIABLES',
+            title: 'COST MATRIX RESULTS',
             child: itemVariables,
           ),
         ),

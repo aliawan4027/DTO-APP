@@ -126,14 +126,13 @@ class _ProjectLiveSummaryCardState
             rows: [
               _SummaryRow('Pro+Fab', summary.steelProcessingFabrication),
               _SummaryRow(
-                'Mass (T) (1.15)',
+                'Mass (T) incl. W',
                 summary.steelMassIncludingW,
                 suffix: ' T',
               ),
               _SummaryRow('Material Cost', summary.steelCost),
               _SummaryRow('Surface Coating', summary.steelSurfaceCoating),
               _SummaryRow('Indirect Cost', summary.steelIndirectCost),
-              _SummaryRow('Transport', summary.steelTransport),
               _SummaryRow('Subtotal', summary.steelTotal, emphasize: true),
             ],
           ),
