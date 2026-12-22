@@ -57,7 +57,7 @@ class PurlinCalculator {
 
     // Use PurlinSection data from admin
     final kgPerM = section.kgm;
-    final dollarPerM = section.costPerLm;
+    final dollarPerM = section.lmRate;
 
     // Determine Qty (AUTO or manual)
     int? qty;
