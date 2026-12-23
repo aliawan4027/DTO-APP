@@ -1,8 +1,19 @@
 import '../extra_cost/extra_cost_row.dart';
 import '../additional_item/additional_item_row.dart';
+import 'tender_summary.dart';
+
+class SummarySourceItem {
+  final String name;
+  final String unit;
+  final double quantity;
+  final double cost;
+  const SummarySourceItem(this.name, this.unit, this.quantity, this.cost);
+}
 
 /// Combined summary across Steel, Purlins, and Additional Items for the entire project
 class ProjectSummary {
+  final Map<String, List<SummarySourceItem>> sourceItems;
+  final TenderSummary? tenderSummary;
   final List<ExtraCostRow> extraCostRows;
   final List<AdditionalItemRow> additionalItemRows;
   // Steel totals
@@ -39,6 +50,8 @@ class ProjectSummary {
   final Map<String, double> matrixRates;
 
   const ProjectSummary({
+    this.sourceItems = const {},
+    this.tenderSummary,
     this.extraCostRows = const [],
     this.additionalItemRows = const [],
     required this.steelMass,
@@ -84,6 +97,8 @@ class ProjectSummary {
 
   /// Combine multiple summaries
   factory ProjectSummary.combine({
+    Map<String, List<SummarySourceItem>> sourceItems = const {},
+    TenderSummary? tenderSummary,
     List<ExtraCostRow> extraCostRows = const [],
     List<AdditionalItemRow> additionalItemRows = const [],
     required double steelMass,
@@ -117,6 +132,11 @@ class ProjectSummary {
         extraCostTotal;
 
     return ProjectSummary(
+      sourceItems: Map.unmodifiable({
+        for (final entry in sourceItems.entries)
+          entry.key: List<SummarySourceItem>.unmodifiable(entry.value),
+      }),
+      tenderSummary: tenderSummary,
       extraCostRows: List.unmodifiable(extraCostRows),
       additionalItemRows: List.unmodifiable(additionalItemRows),
       steelMass: steelMass,

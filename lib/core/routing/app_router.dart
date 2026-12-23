@@ -19,6 +19,7 @@ import '../../features/additional_items/presentation/additional_costs_screen.dar
 import '../../features/extra_costs/presentation/extra_costs_screen.dart';
 import '../../features/exports/presentation/project_export_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/project_cost_summary/presentation/project_cost_summary_screen.dart';
 import '../providers/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -238,9 +239,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/project-cost-summary',
         pageBuilder: (context, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const ComingSoonScreen(
-            title: 'Project Cost Summary',
-            route: '/project-cost-summary',
+          child: ProjectCostSummaryScreen(
+            initialProjectKey: state.uri.queryParameters['projectKey'],
           ),
         ),
       ),

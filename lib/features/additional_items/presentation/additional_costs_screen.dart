@@ -610,7 +610,7 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                       Text(
                         'PRECISE WAY ENGINEERING',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurface,
                           letterSpacing: 1.5,
                           fontSize: 11,
                         ),
@@ -665,13 +665,17 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                         Icon(
                           Icons.folder_outlined,
                           size: 64,
-                          color: AppColors.textSecondary.withValues(alpha: 0.5),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.5),
                         ),
                         SizedBox(height: AppTheme.spacing16),
                         Text(
                           'Select a project to begin',
                           style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(color: AppColors.textSecondary),
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
                         ),
                       ],
                     ),
@@ -802,7 +806,7 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
                     Text(
                       'PRECISE WAY ENGINEERING',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: Theme.of(context).colorScheme.onSurface,
                         letterSpacing: 1.5,
                         fontSize: 11,
                       ),
@@ -888,13 +892,17 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
               _headerCalculatorButton('Steel Tonnage', '/steel'),
               _headerCalculatorButton('Purlins', '/purlins'),
               _headerCalculatorButton('Extra Costs', '/extra-costs'),
+              _headerCalculatorButton(
+                'Project Cost Summary',
+                '/project-cost-summary',
+              ),
             ],
           ),
           SizedBox(height: 6),
           Text(
             'All amounts in AUD, excluding GST.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 11,
             ),
           ),

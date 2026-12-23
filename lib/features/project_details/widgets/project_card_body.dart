@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/project_summary_provider.dart';
-import '../../../core/providers/cost_matrix_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../data/models/project.dart';
 import '../utils/formatting_utils.dart';
+import '../utils/project_commercial_values.dart';
 import '../utils/status_tint.dart';
 
 /// Expanded read-only body of a project card.
@@ -33,11 +33,10 @@ class ProjectCardBody extends ConsumerWidget {
                 ),
               )
               .valueOrNull;
-    final matrix = ref.watch(costMatrixProvider).valueOrNull;
-    final band = matrix?.bandFor(summary?.steelMass ?? 0);
-    final ratePerTon = summary != null && summary.steelMass > 0
-        ? summary.steelTotal / summary.steelMass
-        : project.ratePerTon;
+    final commercial = ProjectCommercialValues.fromSummary(
+      summary,
+      project.tenderSummaryInputs,
+    );
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 150),
@@ -78,12 +77,7 @@ class ProjectCardBody extends ConsumerWidget {
               tint: tint,
               cellFont: cellFont,
               minWidth: sectionMinW,
-              fields: _commercialFields(
-                localPrice: band?.localPrice('hrsRate') ?? project.localPrice,
-                osPrice: band?.offshorePrice('hrsRate') ?? project.osPrice,
-                hrs: band?.netRate('hrsRate') ?? project.hrs,
-                ratePerTon: ratePerTon,
-              ),
+              fields: _commercialFields(commercial),
             ),
             _SectionCard(
               title: 'DATES',
@@ -146,17 +140,12 @@ class ProjectCardBody extends ConsumerWidget {
     _fd('2nd Reviewer', p.reviewer2),
   ];
 
-  List<_FieldDef> _commercialFields({
-    required double? localPrice,
-    required double? osPrice,
-    required double? hrs,
-    required double? ratePerTon,
-  }) => [
-    _fd('Local Price', formatCurrency(localPrice)),
-    _fd('OS Price', formatCurrency(osPrice)),
-    _fd('HRS', formatCurrency(hrs)),
-    _fd('CRS', null),
-    _fd('Rate Per Ton', formatCurrency(ratePerTon)),
+  List<_FieldDef> _commercialFields(ProjectCommercialValues? values) => [
+    _fd('Local Price', formatCommercialCurrency(values?.localPrice)),
+    _fd('OS Price', formatCommercialCurrency(values?.offshorePrice)),
+    _fd('HRS', formatCommercialTons(values?.hrsTons)),
+    _fd('CRS', formatCommercialTons(values?.crsTons)),
+    _fd('Rate Per Ton', formatCommercialCurrency(values?.ratePerTon)),
   ];
 
   List<_FieldDef> _dateFields(Project p) => [

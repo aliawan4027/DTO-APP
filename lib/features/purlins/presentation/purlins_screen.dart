@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/project_provider.dart';
+import '../../../core/providers/repositories_provider.dart';
 import '../../../core/providers/purlin_providers.dart';
 import '../../../data/models/project.dart';
 import '../../../domain/purlin/purlin_row.dart';
@@ -65,6 +66,8 @@ class _PurlinsScreenState extends ConsumerState<PurlinsScreen> {
           if (project != null) {
             setState(() {
               _selectedProjectKey = widget.initialProjectKey;
+              _installRate = project.purlinInstallRate ?? 10;
+              _installRateController.text = _installRate.toStringAsFixed(2);
 
               // Initialize building from project
               if (project.buildingLabels != null &&
@@ -236,6 +239,8 @@ class _PurlinsScreenState extends ConsumerState<PurlinsScreen> {
     );
     setState(() {
       _selectedProjectKey = projectKey;
+      _installRate = project?.purlinInstallRate ?? 10;
+      _installRateController.text = _installRate.toStringAsFixed(2);
       if (project?.buildingLabels?.isNotEmpty ?? false) {
         _currentBuilding = project!.buildingLabels!.first;
       }
@@ -296,6 +301,26 @@ class _PurlinsScreenState extends ConsumerState<PurlinsScreen> {
                 icon: const Icon(Icons.view_list_outlined, size: 16),
                 label: const Text('Calculate Additional Items'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => context.go(
+                  Uri(
+                    path: '/extra-costs',
+                    queryParameters: {'projectKey': projectKey},
+                  ).toString(),
+                ),
+                icon: const Icon(Icons.attach_money, size: 16),
+                label: const Text('Extra Costs'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.go(
+                  Uri(
+                    path: '/project-cost-summary',
+                    queryParameters: {'projectKey': projectKey},
+                  ).toString(),
+                ),
+                icon: const Icon(Icons.summarize_outlined, size: 16),
+                label: const Text('Project Cost Summary'),
+              ),
             ],
           ),
           editor: Column(
@@ -317,7 +342,10 @@ class _PurlinsScreenState extends ConsumerState<PurlinsScreen> {
               ),
             ],
           ),
-          memberSchedule: SavedPurlinEntriesCard(projectKey: projectKey),
+          memberSchedule: SavedPurlinEntriesCard(
+            projectKey: projectKey,
+            installRate: _installRate,
+          ),
           itemVariables: _buildInstallRateCardInline(),
           projectVariables: _buildProjectVariablesPanel(
             project,
@@ -508,9 +536,38 @@ class _PurlinsScreenState extends ConsumerState<PurlinsScreen> {
               SizedBox(width: 8),
               // Save button
               ElevatedButton.icon(
-                onPressed: () {
+                onPressed: () async {
                   final newRate = double.tryParse(_installRateController.text);
                   if (newRate != null && newRate >= 0) {
+                    final projects = ref
+                        .read(watchProjectsProvider)
+                        .valueOrNull;
+                    final project = projects?.cast<Project?>().firstWhere(
+                      (p) => p?.projectKey == _selectedProjectKey,
+                      orElse: () => null,
+                    );
+                    final user = ref.read(currentUserProvider).value;
+                    if (project == null || user == null) return;
+                    try {
+                      await ref
+                          .read(projectRepositoryProvider)
+                          .updateProjectWithVersion(
+                            before: project,
+                            after: project.copyWith(purlinInstallRate: newRate),
+                            userUid: user.id,
+                          );
+                    } catch (error) {
+                      if (mounted)
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Could not save install rate: $error',
+                            ),
+                          ),
+                        );
+                      return;
+                    }
+                    if (!mounted) return;
                     setState(() {
                       _installRate = newRate;
                       _isEditingInstallRate = false;

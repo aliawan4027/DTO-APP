@@ -10,14 +10,13 @@ import '../../../core/providers/activity_log_provider.dart';
 import '../../../core/providers/projects_provider.dart';
 import '../../../core/providers/project_provider.dart';
 import '../../../core/providers/project_summary_provider.dart';
-import '../../../core/providers/cost_matrix_provider.dart';
 import '../../../data/models/project.dart';
 import '../../../data/models/app_user.dart';
 import '../../../data/models/activity_log.dart';
 import '../../../data/services/address_search_service.dart';
 import '../utils/pw_status_options.dart';
 import '../utils/status_tint.dart';
-import '../utils/formatting_utils.dart';
+import '../utils/project_commercial_values.dart';
 import '../providers/project_details_providers.dart'
     hide projectsStreamProvider;
 
@@ -383,13 +382,10 @@ class _ProjectEditPanelState extends ConsumerState<ProjectEditPanel> {
                 ),
               )
               .valueOrNull;
-    final band = ref
-        .watch(costMatrixProvider)
-        .valueOrNull
-        ?.bandFor(summary?.steelMass ?? 0);
-    final ratePerTon = summary != null && summary.steelMass > 0
-        ? summary.steelTotal / summary.steelMass
-        : _draft.ratePerTon;
+    final commercial = ProjectCommercialValues.fromSummary(
+      summary,
+      _draft.tenderSummaryInputs,
+    );
 
     return KeyboardListener(
       focusNode: FocusNode(),
@@ -419,14 +415,7 @@ class _ProjectEditPanelState extends ConsumerState<ProjectEditPanel> {
                 children: [
                   _buildProjectSection(tint),
                   _buildTeamSection(tint, activeUsers),
-                  _buildCommercialSection(
-                    tint,
-                    localPrice:
-                        band?.localPrice('hrsRate') ?? _draft.localPrice,
-                    osPrice: band?.offshorePrice('hrsRate') ?? _draft.osPrice,
-                    hrs: band?.netRate('hrsRate') ?? _draft.hrs,
-                    ratePerTon: ratePerTon,
-                  ), // READ-ONLY, populated from the calculators
+                  _buildCommercialSection(tint, commercial),
                   _buildDatesSection(tint),
                   _buildScopeSection(tint),
                   _buildLocationSection(tint),
@@ -627,18 +616,18 @@ class _ProjectEditPanelState extends ConsumerState<ProjectEditPanel> {
   // ── COMMERCIAL section — READ-ONLY ────────────────────────────────────────
 
   Widget _buildCommercialSection(
-    StatusTint tint, {
-    required double? localPrice,
-    required double? osPrice,
-    required double? hrs,
-    required double? ratePerTon,
-  }) {
+    StatusTint tint,
+    ProjectCommercialValues? values,
+  ) {
     return _sectionBox('COMMERCIAL', tint, [
-      _lockedField('Local Price', formatCurrency(localPrice)),
-      _lockedField('OS Price', formatCurrency(osPrice)),
-      _lockedField('HRS', formatCurrency(hrs)),
-      _lockedField('CRS', '-'),
-      _lockedField('Rate Per Ton', formatCurrency(ratePerTon)),
+      _lockedField('Local Price', formatCommercialCurrency(values?.localPrice)),
+      _lockedField('OS Price', formatCommercialCurrency(values?.offshorePrice)),
+      _lockedField('HRS', formatCommercialTons(values?.hrsTons)),
+      _lockedField('CRS', formatCommercialTons(values?.crsTons)),
+      _lockedField(
+        'Rate Per Ton',
+        formatCommercialCurrency(values?.ratePerTon),
+      ),
     ], locked: true);
   }
 

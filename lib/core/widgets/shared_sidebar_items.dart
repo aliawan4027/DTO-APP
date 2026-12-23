@@ -37,7 +37,11 @@ const List<SidebarItem> appSidebarItems = [
     icon: Icons.attach_money,
     route: '/extra-costs',
   ),
-  SidebarItem(label: 'PMS', icon: Icons.engineering_outlined, route: '/pms'),
+  SidebarItem(
+    label: 'Project Cost Summary',
+    icon: Icons.summarize_outlined,
+    route: '/project-cost-summary',
+  ),
   SidebarItem(label: 'History Log', icon: Icons.history, route: '/history-log'),
   SidebarItem(
     label: 'Export Excel',
@@ -55,8 +59,8 @@ const List<SidebarItem> appSidebarItems = [
     route: '/settings',
   ),
   SidebarItem(
-    label: 'Project Cost Summary',
-    icon: Icons.summarize_outlined,
-    route: '/project-cost-summary',
+    label: 'PMS',
+    icon: Icons.manage_accounts_outlined,
+    route: '/pms',
   ),
 ];

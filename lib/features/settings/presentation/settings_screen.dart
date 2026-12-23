@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/app_zoom_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/providers/repositories_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -22,6 +23,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _confirmPassword = TextEditingController();
   bool _saving = false;
   bool _hidePasswords = true;
+  double? _previewZoom;
 
   @override
   void dispose() {
@@ -76,6 +78,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = ref.watch(currentUserProvider).valueOrNull;
     final userKey = user?.id ?? 'guest';
     final accentScheme = ref.watch(appAccentColorProvider(userKey));
+    final zoom = ref.watch(appZoomProvider);
     return AppShell(
       sidebarItems: appSidebarItems,
       currentRoute: '/settings',
@@ -146,6 +149,85 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   );
                                 })
                                 .toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.zoom_in_outlined,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Application zoom',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Scale the entire application on this device.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Zoom out',
+                                onPressed: zoom <= AppZoomNotifier.minZoom
+                                    ? null
+                                    : () => ref
+                                          .read(appZoomProvider.notifier)
+                                          .setZoom(zoom - .05),
+                                icon: const Icon(Icons.remove),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  min: AppZoomNotifier.minZoom,
+                                  max: AppZoomNotifier.maxZoom,
+                                  divisions: 38,
+                                  value: _previewZoom ?? zoom,
+                                  label:
+                                      '${((_previewZoom ?? zoom) * 100).round()}%',
+                                  onChanged: (value) =>
+                                      setState(() => _previewZoom = value),
+                                  onChangeEnd: (value) {
+                                    ref
+                                        .read(appZoomProvider.notifier)
+                                        .setZoom(value);
+                                    setState(() => _previewZoom = null);
+                                  },
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Zoom in',
+                                onPressed: zoom >= AppZoomNotifier.maxZoom
+                                    ? null
+                                    : () => ref
+                                          .read(appZoomProvider.notifier)
+                                          .setZoom(zoom + .05),
+                                icon: const Icon(Icons.add),
+                              ),
+                              Text(
+                                '${((_previewZoom ?? zoom) * 100).round()}%',
+                              ),
+                            ],
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                ref.read(appZoomProvider.notifier).setZoom(1),
+                            child: const Text('Reset to 100%'),
                           ),
                         ],
                       ),

@@ -20,9 +20,12 @@ import '../../../domain/steel/steel_calculator.dart';
 import '../../../domain/steel/steel_rates.dart';
 import '../../../domain/steel/steel_row.dart';
 import '../../../domain/steel/steel_section.dart';
+import '../../../domain/steel/tender_summary.dart';
+import 'saved_project_summary_loader.dart';
 
 enum ExportSection {
   overview,
+  projectCostSummary,
   projectTonnage,
   purlins,
   additionalItems,
@@ -45,6 +48,7 @@ class ExportProjectData {
   final double purlinTotal;
   final double additionalItemsTotal;
   final double extraCostsTotal;
+  final TenderSummary? tenderSummary;
 
   const ExportProjectData({
     required this.project,
@@ -58,6 +62,7 @@ class ExportProjectData {
     required this.purlinTotal,
     required this.additionalItemsTotal,
     required this.extraCostsTotal,
+    this.tenderSummary,
   });
 
   double get total =>
@@ -72,6 +77,7 @@ class ExportReportData {
   static Future<ExportReportData> load(
     WidgetRef ref, {
     String? projectKey,
+    bool includeSummary = false,
   }) async {
     final allProjects = await ref.read(watchProjectsProvider.future);
     final selectedProjects = projectKey == null
@@ -92,6 +98,7 @@ class ExportReportData {
           steelSections,
           purlinSections,
           costMatrix,
+          includeSummary,
         ),
       );
     }
@@ -106,8 +113,15 @@ class ExportReportData {
     List<SteelSection> steelSections,
     List<PurlinSection> purlinSections,
     CostMatrix costMatrix,
+    bool includeSummary,
   ) async {
     final key = _keyFor(project);
+    final summary = includeSummary
+        ? (await loadSavedProjectSummary(ref, key)).tenderSummary
+        : null;
+    if (includeSummary && summary == null) {
+      throw StateError('Project Cost Summary unavailable for ${project.id}.');
+    }
     final values = await Future.wait<dynamic>([
       ref.read(steelRowsProvider(key).future),
       ref.read(steelRatesProvider(key).future),
@@ -299,6 +313,7 @@ class ExportReportData {
       purlinTotal: purlinTotal,
       additionalItemsTotal: additionalItemsTotal,
       extraCostsTotal: extraCostsTotal,
+      tenderSummary: summary,
     );
   }
 

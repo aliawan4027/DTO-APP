@@ -8,6 +8,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routing/app_router.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/app_zoom_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/utils/firebase_initializer.dart';
 import 'firebase_options.dart';
@@ -86,6 +87,7 @@ class _PWTenderAppState extends ConsumerState<PWTenderApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final isDarkMode = ref.watch(themeModeProvider);
+    final zoom = ref.watch(appZoomProvider);
     final userKey = ref.watch(currentUserProvider).valueOrNull?.id ?? 'guest';
     final accentScheme = ref.watch(appAccentColorProvider(userKey));
     final accent =
@@ -103,11 +105,34 @@ class _PWTenderAppState extends ConsumerState<PWTenderApp> {
       // Always show scrollbars for mouse users (non-touch)
       scrollBehavior: const _AppScrollBehavior(),
       builder: (context, child) {
-        return MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.noScaling),
-          child: child!,
+        final media = MediaQuery.of(context);
+        if (zoom == 1) {
+          return MediaQuery(
+            data: media.copyWith(textScaler: TextScaler.noScaling),
+            child: child!,
+          );
+        }
+        final logicalSize = Size(
+          media.size.width / zoom,
+          media.size.height / zoom,
+        );
+        return SizedBox.expand(
+          child: FittedBox(
+            fit: BoxFit.fill,
+            alignment: Alignment.topLeft,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: logicalSize.width,
+              height: logicalSize.height,
+              child: MediaQuery(
+                data: media.copyWith(
+                  size: logicalSize,
+                  textScaler: TextScaler.noScaling,
+                ),
+                child: child!,
+              ),
+            ),
+          ),
         );
       },
     );

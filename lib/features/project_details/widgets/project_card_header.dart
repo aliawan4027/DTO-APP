@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/project_summary_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../data/models/project.dart';
-import '../utils/formatting_utils.dart';
+import '../utils/project_commercial_values.dart';
 import '../utils/status_tint.dart';
 
 /// Collapsed header for every project card.
 /// Grid columns are consistent across all cards so they align visually.
-class ProjectCardHeader extends StatelessWidget {
+class ProjectCardHeader extends ConsumerWidget {
   final Project project;
   final int index;
   final bool isExpanded;
@@ -32,10 +34,22 @@ class ProjectCardHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sw = MediaQuery.of(context).size.width;
     final tint = StatusTint.of(project.status);
     final fontSize = Responsive.tableCellFont(sw);
+    final key = project.projectKey;
+    final summary = key == null
+        ? null
+        : ref
+              .watch(
+                projectSummaryProvider(ProjectSummaryParams(projectKey: key)),
+              )
+              .valueOrNull;
+    final localPrice = ProjectCommercialValues.fromSummary(
+      summary,
+      project.tenderSummaryInputs,
+    )?.localPrice;
 
     return Material(
       color: Colors.transparent,
@@ -57,6 +71,7 @@ class ProjectCardHeader extends StatelessWidget {
           child: Responsive.isCompact(sw)
               ? _CompactRow(
                   project: project,
+                  localPrice: localPrice,
                   index: index,
                   isExpanded: isExpanded,
                   isEditing: isEditing,
@@ -69,6 +84,7 @@ class ProjectCardHeader extends StatelessWidget {
                 )
               : _FullRow(
                   project: project,
+                  localPrice: localPrice,
                   index: index,
                   isExpanded: isExpanded,
                   isEditing: isEditing,
@@ -89,6 +105,7 @@ class ProjectCardHeader extends StatelessWidget {
 
 class _FullRow extends StatelessWidget {
   final Project project;
+  final double? localPrice;
   final int index;
   final bool isExpanded;
   final bool isEditing;
@@ -101,6 +118,7 @@ class _FullRow extends StatelessWidget {
 
   const _FullRow({
     required this.project,
+    required this.localPrice,
     required this.index,
     required this.isExpanded,
     required this.isEditing,
@@ -198,7 +216,7 @@ class _FullRow extends StatelessWidget {
         SizedBox(
           width: 110,
           child: Text(
-            formatCurrency(project.localPrice),
+            formatCommercialCurrency(localPrice),
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.w700,
@@ -231,6 +249,7 @@ class _FullRow extends StatelessWidget {
 
 class _CompactRow extends StatelessWidget {
   final Project project;
+  final double? localPrice;
   final int index;
   final bool isExpanded;
   final bool isEditing;
@@ -243,6 +262,7 @@ class _CompactRow extends StatelessWidget {
 
   const _CompactRow({
     required this.project,
+    required this.localPrice,
     required this.index,
     required this.isExpanded,
     required this.isEditing,
@@ -326,7 +346,7 @@ class _CompactRow extends StatelessWidget {
               ),
             ),
             Text(
-              formatCurrency(project.localPrice),
+              formatCommercialCurrency(localPrice),
               style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: FontWeight.w700,

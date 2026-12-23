@@ -22,7 +22,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
   bool _isSaving = false;
   String _processingComplexity = 'Simple'; // Default complexity
   String _fabricationComplexity = 'Simple'; // Default: Simple (100)
-  String _installationCategory = 'CC2'; // Default: CC2 (no margin)
 
   // Processing complexity mapping
   static const Map<String, double> _processingRates = {
@@ -38,12 +37,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
     'Moderate': 125.0,
     'Intense': 150.0,
     'Complex': 200.0,
-  };
-
-  // Installation category mapping
-  static const Map<String, double> _installationMargins = {
-    'CC2': 0.0, // No margin
-    'CC3': 0.15, // 15% margin
   };
 
   @override
@@ -93,9 +86,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
           orElse: () => MapEntry('Simple', 100.0),
         )
         .key;
-
-    // Load installation category
-    _installationCategory = project.installationCategory ?? 'CC2';
   }
 
   Future<void> _saveRates(Project project) async {
@@ -122,7 +112,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
         fabricationComplexity: fabrication,
         totalHrsMultiplier: totalHrs,
         indirectCostRate: indirect,
-        installationCategory: _installationCategory,
       );
 
       await ref.read(projectRepositoryProvider).updateProject(updatedProject);
@@ -159,7 +148,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
     _controllers['massIncludingW']!.text = '1.15';
     _processingComplexity = 'Simple'; // Reset to Simple
     _fabricationComplexity = 'Simple'; // Reset to Simple (100)
-    _installationCategory = 'CC2'; // Reset to CC2
     _controllers['totalHrs']!.text = '20.0';
     _controllers['indirect']!.text = '450.0';
   }
@@ -277,7 +265,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
                     hint: 'Rate',
                     enabled: _isEditing,
                   ),
-                  _buildInstallationCategoryDropdown(enabled: _isEditing),
                 ],
               ),
               // Action buttons when editing
@@ -365,7 +352,9 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w600,
-              color: enabled ? AppColors.textPrimary : AppColors.textSecondary,
+              color: enabled
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -391,7 +380,9 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
                 filled: !enabled,
                 fillColor: enabled
                     ? null
-                    : AppColors.textSecondary.withValues(alpha: 0.05),
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.05),
               ),
               style: const TextStyle(fontSize: 10.5),
               keyboardType: const TextInputType.numberWithOptions(
@@ -428,11 +419,13 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
                 filled: !enabled,
                 fillColor: enabled
                     ? null
-                    : AppColors.textSecondary.withValues(alpha: 0.05),
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: AppColors.textPrimary,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               items: _processingRates.keys.map((complexity) {
                 return DropdownMenuItem<String>(
@@ -483,11 +476,13 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
                 filled: !enabled,
                 fillColor: enabled
                     ? null
-                    : AppColors.textSecondary.withValues(alpha: 0.05),
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: AppColors.textPrimary,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               items: _fabricationMultipliers.keys.map((complexity) {
                 final mult = _fabricationMultipliers[complexity]!.toInt();
@@ -515,65 +510,6 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
     );
   }
 
-  Widget _buildInstallationCategoryDropdown({required bool enabled}) {
-    return Row(
-      children: [
-        Expanded(child: _compactLabel('Category', enabled)),
-        const SizedBox(width: 5),
-        Flexible(
-          child: SizedBox(
-            width: 92,
-            height: 27,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _installationCategory,
-              decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 3,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                isDense: true,
-                filled: !enabled,
-                fillColor: enabled
-                    ? null
-                    : AppColors.textSecondary.withValues(alpha: 0.05),
-              ),
-              style: const TextStyle(
-                fontSize: 10.5,
-                color: AppColors.textPrimary,
-              ),
-              items: _installationMargins.keys.map((category) {
-                final margin = _installationMargins[category]!;
-                final display = margin == 0
-                    ? '$category (0%)'
-                    : '$category (+${(margin * 100).toInt()}%)';
-                return DropdownMenuItem<String>(
-                  value: category,
-                  child: Text(
-                    display,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10.5),
-                  ),
-                );
-              }).toList(),
-              onChanged: enabled
-                  ? (value) {
-                      if (value != null) {
-                        setState(() => _installationCategory = value);
-                      }
-                    }
-                  : null,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _compactLabel(String label, bool enabled) => Text(
     label,
     maxLines: 1,
@@ -581,7 +517,9 @@ class _ProjectRateConfigState extends ConsumerState<ProjectRateConfig> {
     style: TextStyle(
       fontSize: 9.5,
       fontWeight: FontWeight.w600,
-      color: enabled ? AppColors.textPrimary : AppColors.textSecondary,
+      color: enabled
+          ? Theme.of(context).colorScheme.onSurface
+          : Theme.of(context).colorScheme.onSurface,
     ),
   );
 }

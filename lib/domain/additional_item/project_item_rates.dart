@@ -19,5 +19,12 @@ Map<String, String> projectItemRateInputs(
       }
     }
   }
-  return rate == null ? row.inputs : {...row.inputs, 'rate': rate.toString()};
+  if (rate == null) return row.inputs;
+  final inputs = {...row.inputs, 'rate': rate.toString()};
+  // Catalog rows store a cached cost. Recalculate it from the shared rate.
+  if (inputs.containsKey('quantity')) {
+    final quantity = double.tryParse(inputs['quantity'] ?? '') ?? 0;
+    inputs['cost'] = (quantity * rate).toString();
+  }
+  return inputs;
 }

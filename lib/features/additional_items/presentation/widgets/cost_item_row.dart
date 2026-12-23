@@ -85,6 +85,11 @@ class _CostItemRowState extends State<CostItemRow> {
   @override
   Widget build(BuildContext context) {
     final cost = widget.item.cost;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? Color.lerp(widget.categoryColor, Colors.white, .4)!
+        : widget.categoryColor;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
@@ -98,7 +103,7 @@ class _CostItemRowState extends State<CostItemRow> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: colors.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
@@ -112,7 +117,7 @@ class _CostItemRowState extends State<CostItemRow> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: colors.onSurface,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -135,7 +140,7 @@ class _CostItemRowState extends State<CostItemRow> {
                 ),
                 isDense: true,
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: colors.surfaceContainerHighest,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -144,7 +149,7 @@ class _CostItemRowState extends State<CostItemRow> {
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11),
+              style: TextStyle(fontSize: 11, color: colors.onSurface),
               onChanged: _handleQuantityChange,
             ),
           ),
@@ -165,7 +170,7 @@ class _CostItemRowState extends State<CostItemRow> {
                 ),
                 isDense: true,
                 filled: true,
-                fillColor: widget.isEditable ? Colors.white : Colors.grey[200],
+                fillColor: colors.surfaceContainerHighest,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -174,7 +179,7 @@ class _CostItemRowState extends State<CostItemRow> {
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11),
+              style: TextStyle(fontSize: 11, color: colors.onSurface),
               onChanged: _handleRateChange,
             ),
           ),
@@ -187,7 +192,7 @@ class _CostItemRowState extends State<CostItemRow> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: widget.categoryColor,
+                color: accent,
               ),
               textAlign: TextAlign.right,
             ),

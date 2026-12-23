@@ -40,6 +40,7 @@ class _ProjectExportScreenState extends ConsumerState<ProjectExportScreen> {
 
   static const _sectionOptions = <({ExportSection section, IconData icon})>[
     (section: ExportSection.overview, icon: Icons.analytics_outlined),
+    (section: ExportSection.projectCostSummary, icon: Icons.summarize_outlined),
     (
       section: ExportSection.projectTonnage,
       icon: Icons.precision_manufacturing_outlined,
@@ -54,6 +55,7 @@ class _ProjectExportScreenState extends ConsumerState<ProjectExportScreen> {
 
   String _sectionLabel(ExportSection section) => switch (section) {
     ExportSection.overview => 'Overview',
+    ExportSection.projectCostSummary => 'Project Cost Summary',
     ExportSection.projectTonnage => 'Project Tonnage',
     ExportSection.purlins => 'Purlins',
     ExportSection.additionalItems => 'Additional Items',
@@ -83,6 +85,9 @@ class _ProjectExportScreenState extends ConsumerState<ProjectExportScreen> {
       final report = await ExportReportData.load(
         ref,
         projectKey: _selectedProject == _allProjects ? null : _selectedProject,
+        includeSummary: _selectedSections.contains(
+          ExportSection.projectCostSummary,
+        ),
       );
       if (report.projects.isEmpty) {
         throw StateError('There are no projects available to export.');

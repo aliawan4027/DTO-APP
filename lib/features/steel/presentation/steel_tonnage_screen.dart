@@ -350,6 +350,26 @@ class _SteelTonnageScreenState extends ConsumerState<SteelTonnageScreen> {
                 icon: const Icon(Icons.view_list_outlined, size: 16),
                 label: const Text('Calculate Additional Items'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => context.go(
+                  Uri(
+                    path: '/extra-costs',
+                    queryParameters: {'projectKey': projectKey},
+                  ).toString(),
+                ),
+                icon: const Icon(Icons.attach_money, size: 16),
+                label: const Text('Extra Costs'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.go(
+                  Uri(
+                    path: '/project-cost-summary',
+                    queryParameters: {'projectKey': projectKey},
+                  ).toString(),
+                ),
+                icon: const Icon(Icons.summarize_outlined, size: 16),
+                label: const Text('Project Cost Summary'),
+              ),
             ],
           ),
           editor: Column(

@@ -28,6 +28,8 @@ import '../../../core/widgets/sidebar_nav.dart';
 import '../../../data/models/activity_log.dart';
 import '../../../data/repositories/steel_repository.dart';
 import '../../../domain/steel/cost_matrix.dart';
+import '../../exports/data/saved_project_summary_loader.dart';
+import '../../project_cost_summary/data/project_cost_summary_export.dart';
 
 class _WorkbookSheetData {
   final String name;
@@ -155,10 +157,20 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       final allRevisions = <List<Object?>>[];
       final allRevisionSnapshots = <List<Object?>>[];
       final allProjectFiles = <List<Object?>>[];
+      final allCostSummaries = <List<Object?>>[];
 
       for (final project in projects) {
         final key = project.projectKey;
         if (key == null) continue;
+        final summary = (await loadSavedProjectSummary(ref, key)).tenderSummary;
+        if (summary == null) {
+          throw StateError(
+            'Project Cost Summary unavailable for ${project.id}.',
+          );
+        }
+        allCostSummaries.addAll(
+          ProjectCostSummaryExport.exportRows(project, summary),
+        );
         final rates = await ref.read(steelRatesProvider(key).future);
         allProjectRates.add([
           project.id,
@@ -325,6 +337,13 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       }
       final excel = Excel.createExcel();
       final sheets = <_WorkbookSheetData>[
+        _WorkbookSheetData(
+          name: 'Project Cost Summary',
+          description:
+              'Tender overview and calculated section details for each project.',
+          headers: ProjectCostSummaryExport.exportHeaders,
+          rows: allCostSummaries,
+        ),
         _WorkbookSheetData(
           name: 'Project Details',
           description:
@@ -842,7 +861,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           cell.cellStyle = bodyStyle.copyWith(
             numberFormat: NumFormat.custom(
               formatCode: _isCurrencyHeader(headers[column])
-                  ? r'"AUD " #,##0'
+                  ? (name == 'Project Cost Summary'
+                        ? r'"AUD " #,##0.00'
+                        : r'"AUD " #,##0')
                   : '#,##0.###',
             ),
           );
@@ -1083,7 +1104,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Creates one formatted Excel workbook with project details, steel and purlin rows, additional items, extra costs, the cost matrix, user account metadata, and activity history.',
+                    'Creates one formatted Excel workbook with project cost summaries, project details, steel and purlin rows, additional items, extra costs, the cost matrix, user account metadata, and activity history.',
                     style: AppTheme.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),

@@ -19,8 +19,8 @@ class ProjectLiveSummaryCard extends ConsumerStatefulWidget {
   final List<AdditionalItemRow> unsavedAdditionalItemRows;
   final List<ExtraCostRow> unsavedExtraCostRows;
   final bool isCompact;
-  final double purlinInstallRate;
-  final double purlinFactor;
+  final double? purlinInstallRate;
+  final double? purlinFactor;
 
   const ProjectLiveSummaryCard({
     super.key,
@@ -30,8 +30,8 @@ class ProjectLiveSummaryCard extends ConsumerStatefulWidget {
     this.unsavedAdditionalItemRows = const [],
     this.unsavedExtraCostRows = const [],
     this.isCompact = false,
-    this.purlinInstallRate = 10.0,
-    this.purlinFactor = 1.10,
+    this.purlinInstallRate,
+    this.purlinFactor,
   });
 
   @override
@@ -113,7 +113,7 @@ class _ProjectLiveSummaryCardState
             child: Text(
               'Project Live Summary',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -224,7 +224,10 @@ class _ProjectLiveSummaryCardState
     );
   }
 
-  String _formatQuantity(double quantity) => quantity.ceil().toString();
+  String _formatDecimal(double value) =>
+      value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+  String _formatQuantity(double quantity) => _formatDecimal(quantity);
 
   Widget _summarySection(
     BuildContext context, {
@@ -281,12 +284,12 @@ class _ProjectLiveSummaryCardState
   }
 
   Widget _summaryLine(BuildContext context, _SummaryRow row) {
-    final roundedValue = row.value.ceil();
     final value = row.currency
         ? '${_formatCurrency(row.value)}${row.suffix ?? ''}'
         : row.suffix == null
         ? _formatCurrency(row.value)
-        : '$roundedValue${row.suffix}';
+        : '${_formatDecimal(row.value)}${row.suffix}';
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -297,9 +300,7 @@ class _ProjectLiveSummaryCardState
               style: TextStyle(
                 fontSize: row.emphasize ? 11 : 10.5,
                 fontWeight: row.emphasize ? FontWeight.w700 : FontWeight.w400,
-                color: row.emphasize
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
+                color: colors.onSurface,
               ),
             ),
           ),
@@ -310,9 +311,7 @@ class _ProjectLiveSummaryCardState
             style: TextStyle(
               fontSize: row.emphasize ? 11.5 : 10.5,
               fontWeight: row.emphasize ? FontWeight.w700 : FontWeight.w500,
-              color: row.emphasize
-                  ? AppColors.primaryBlue
-                  : AppColors.textPrimary,
+              color: row.emphasize ? colors.primary : colors.onSurface,
             ),
           ),
         ],

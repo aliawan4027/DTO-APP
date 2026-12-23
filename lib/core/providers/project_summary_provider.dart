@@ -5,6 +5,8 @@ import '../../domain/steel/cost_matrix.dart';
 import '../../domain/steel/steel_row.dart';
 import '../../domain/steel/steel_section.dart';
 import '../../domain/steel/steel_rates.dart';
+import '../../domain/steel/calculated_row.dart';
+import '../../domain/steel/tender_summary.dart';
 import '../../domain/additional_item/project_item_rates.dart';
 import '../../domain/purlin/purlin_calculator.dart';
 import '../../domain/purlin/purlin_row.dart';
@@ -28,8 +30,8 @@ class ProjectSummaryParams {
   final List<PurlinRow> unsavedPurlinRows;
   final List<AdditionalItemRow> unsavedAdditionalItemRows;
   final List<ExtraCostRow> unsavedExtraCostRows;
-  final double purlinInstallRate;
-  final double purlinFactor;
+  final double? purlinInstallRate;
+  final double? purlinFactor;
 
   ProjectSummaryParams({
     required this.projectKey,
@@ -37,8 +39,8 @@ class ProjectSummaryParams {
     List<PurlinRow> unsavedPurlinRows = const [],
     List<AdditionalItemRow> unsavedAdditionalItemRows = const [],
     List<ExtraCostRow> unsavedExtraCostRows = const [],
-    this.purlinInstallRate = 10.0,
-    this.purlinFactor = 1.10,
+    this.purlinInstallRate,
+    this.purlinFactor,
   }) : unsavedSteelRows = List.unmodifiable(
          unsavedSteelRows.map(
            (row) => row.copyWith(
@@ -242,8 +244,10 @@ final projectSummaryProvider = Provider.autoDispose
           unsavedPurlinRows: params.unsavedPurlinRows,
           unsavedAdditionalRows: params.unsavedAdditionalItemRows,
           unsavedExtraCosts: params.unsavedExtraCostRows,
-          purlinInstallRate: params.purlinInstallRate,
-          purlinFactor: params.purlinFactor,
+          purlinInstallRate:
+              params.purlinInstallRate ?? project?.purlinInstallRate ?? 10,
+          purlinFactor: params.purlinFactor ?? project?.purlinFactor ?? 1.10,
+          tenderInputs: project?.tenderSummaryInputs ?? const {},
         );
         return AsyncData(summary);
       } catch (error, stackTrace) {
@@ -268,6 +272,7 @@ ProjectSummary _calculateProjectSummary({
   required List<ExtraCostRow> unsavedExtraCosts,
   required double purlinInstallRate,
   required double purlinFactor,
+  required Map<String, double> tenderInputs,
 }) {
   final allSteelRows = [...steelRows, ...unsavedSteelRows];
   final allPurlinRows = [...purlinRows, ...unsavedPurlinRows];
@@ -310,20 +315,15 @@ ProjectSummary _calculateProjectSummary({
   final selectedRates = <String, double>{
     for (final key in CostMatrix.rateKeys) key: selectedBand.rate(key),
   };
-  selectedRates['processingCost'] =
-      projectRates?['processing'] ?? rates.processing;
-  selectedRates['indirectCost'] = projectRates?['indirect'] ?? rates.indirect;
-  selectedRates['zp'] = SteelRates.coat1RatePerTonne;
-  selectedRates['hdg'] = SteelRates.singleDipGalvRatePerTonne;
-  selectedRates['threeCoat'] = SteelRates.coat3RatePerTonne;
 
   // Rate changes from the admin cost matrix are applied to steel rows live.
   steelCost = 0;
   steelTotal = 0;
   final matrixProjectRates = <String, double>{
     ...?projectRates,
-    'processing': selectedRates['processingCost']!,
-    'indirect': selectedRates['indirectCost']!,
+    'processing':
+        projectRates?['processing'] ?? selectedRates['processingCost']!,
+    'indirect': projectRates?['indirect'] ?? selectedRates['indirectCost']!,
     'fabricationRate': selectedBand.rate('fabricationCost'),
     'hrsRate': selectedBand.rate('hrsRate'),
     'fireRatingRate': selectedBand.rate('fireRating'),
@@ -331,6 +331,17 @@ ProjectSummary _calculateProjectSummary({
     'overallProfitMarginRate': selectedBand.rate('overallProfitMargins'),
   };
   double steelMassIncludingW = 0;
+  final sourceItems = <String, List<SummarySourceItem>>{
+    'Steel': [],
+    'Purlins': [],
+    'Additional Items': [],
+    'Extra Costs': [],
+  };
+  String sourceName(String name, String? reference) =>
+      reference == null || reference.trim().isEmpty
+      ? name
+      : '$name · ${reference.trim()}';
+  final steelCalculations = <CalculatedRow>[];
   double steelProcessingFabrication = 0;
   double steelSurfaceCoating = 0;
   double steelIndirectCost = 0;
@@ -347,6 +358,15 @@ ProjectSummary _calculateProjectSummary({
       section: section,
       rates: rates,
       projectRates: matrixProjectRates,
+    );
+    steelCalculations.add(calculated);
+    sourceItems['Steel']!.add(
+      SummarySourceItem(
+        sourceName(designation, row.inputs[SteelRow.memberId]),
+        'Ton',
+        _numericValue(calculated.massIncW),
+        _numericValue(calculated.costTotal),
+      ),
     );
     steelMassIncludingW += _numericValue(calculated.massIncW);
     steelCost += _numericValue(calculated.materialCostTotal);
@@ -375,6 +395,7 @@ ProjectSummary _calculateProjectSummary({
   double purlinsInstallationCost = 0;
   double purlinsWastageLM = 0;
   double purlinsTotal = 0;
+  double purlinsTons = 0;
   for (final row in allPurlinRows) {
     final sectionName = row.inputs[PurlinRow.section];
     if (sectionName == null || sectionName.isEmpty) continue;
@@ -395,7 +416,16 @@ ProjectSummary _calculateProjectSummary({
         'installRate': purlinInstallRate,
       },
     );
+    sourceItems['Purlins']!.add(
+      SummarySourceItem(
+        sourceName(sectionName, row.inputs[PurlinRow.partNo]),
+        'LM',
+        calculated.totalLM ?? 0,
+        calculated.totalCost ?? 0,
+      ),
+    );
     purlinsLM += calculated.totalLM ?? 0;
+    purlinsTons += (calculated.weightKg ?? 0) / 1000;
     purlinsCost += calculated.supplyCost ?? 0;
     purlinsInstallationCost += calculated.installationCost ?? 0;
     purlinsWastageLM += calculated.wastageLM ?? 0;
@@ -404,11 +434,21 @@ ProjectSummary _calculateProjectSummary({
 
   double additionalItemsCost = 0;
   final unsavedIds = unsavedAdditionalRows.map((row) => row.id).toSet();
+  final effectiveAdditionalRows = <AdditionalItemRow>[];
   for (final row in allAdditionalRows) {
     final inputs = unsavedIds.contains(row.id)
         ? row.inputs
         : projectItemRateInputs(row, additionalRateOverrides);
     final calculated = AdditionalItemCalculator.calculate(inputs: inputs);
+    sourceItems['Additional Items']!.add(
+      SummarySourceItem(
+        inputs['name'] ?? inputs[AdditionalItemRow.partNo] ?? 'Additional item',
+        'Each',
+        calculated.qty ?? 0,
+        calculated.cost ?? 0,
+      ),
+    );
+    effectiveAdditionalRows.add(row.copyWith(inputs: inputs));
     additionalItemsCost += calculated.cost ?? 0;
   }
 
@@ -416,12 +456,34 @@ ProjectSummary _calculateProjectSummary({
   final allExtraCostRows = [...extraCosts, ...unsavedExtraCosts];
   for (final row in allExtraCostRows) {
     final calculated = ExtraCostCalculator.calculate(inputs: row.inputs);
+    sourceItems['Extra Costs']!.add(
+      SummarySourceItem(
+        row.inputs[ExtraCostRow.itemName] ?? 'Extra cost',
+        row.inputs[ExtraCostRow.uom] ?? 'Each',
+        calculated.quantity ?? 0,
+        calculated.totalCost ?? 0,
+      ),
+    );
     extraCostTotal += calculated.totalCost ?? 0;
   }
 
   return ProjectSummary.combine(
+    sourceItems: sourceItems,
+    tenderSummary: TenderSummary.build(
+      steel: steelCalculations,
+      purlinLM: purlinsLM,
+      purlinTons: purlinsTons,
+      purlinSupply: purlinsCost,
+      purlinInstall: purlinsInstallationCost,
+      additional: effectiveAdditionalRows,
+      extra: allExtraCostRows,
+      rates: rates,
+      matrix: selectedRates,
+      inputs: tenderInputs,
+      offshoreInstallationRate: selectedBand.offshorePrice('installationCost'),
+    ),
     extraCostRows: allExtraCostRows,
-    additionalItemRows: allAdditionalRows,
+    additionalItemRows: effectiveAdditionalRows,
     steelMass: steelMass,
     steelMassIncludingW: steelMassIncludingW,
     steelCost: steelCost,

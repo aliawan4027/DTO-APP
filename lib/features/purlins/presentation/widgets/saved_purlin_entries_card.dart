@@ -13,8 +13,13 @@ import '../../../../domain/purlin/purlin_calculator.dart';
 
 class SavedPurlinEntriesCard extends ConsumerWidget {
   final String projectKey;
+  final double installRate;
 
-  const SavedPurlinEntriesCard({super.key, required this.projectKey});
+  const SavedPurlinEntriesCard({
+    super.key,
+    required this.projectKey,
+    this.installRate = 10,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -215,7 +220,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
       final c = PurlinCalculator.calculateFromPurlinSection(
         inputs: row.inputs,
         section: section,
-        projectSettings: {'purlinFactor': 1.10, 'installRate': 10.0},
+        projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
       );
       if (c.kgPerM is num) tKgM += (c.kgPerM as num).toDouble();
       if (c.qty != null) tQty += c.qty!.toDouble();
@@ -377,7 +382,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
     final calculated = PurlinCalculator.calculateFromPurlinSection(
       inputs: row.inputs,
       section: section,
-      projectSettings: {'purlinFactor': 1.10, 'installRate': 10.0},
+      projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
     );
 
     final cellStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
@@ -711,7 +716,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
       final c = PurlinCalculator.calculateFromPurlinSection(
         inputs: row.inputs,
         section: section,
-        projectSettings: {'purlinFactor': 1.10, 'installRate': 10.0},
+        projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
       );
       if (c.kgPerM is num) gtKgM += (c.kgPerM as num).toDouble();
       if (c.qty != null) gtQty += c.qty!.toDouble();

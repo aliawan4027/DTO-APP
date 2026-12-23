@@ -518,6 +518,10 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
                                     'Additional Items',
                                     '/additional-items',
                                   ),
+                                  _calculatorLink(
+                                    'Project Cost Summary',
+                                    '/project-cost-summary',
+                                  ),
                                 ],
                               ),
                             ],

@@ -338,6 +338,9 @@ class Project {
   indirectCostRate; // Default: 450 for Indirect Cost calculation (per tonne)
   final Map<String, double>?
   additionalItemRateOverrides; // Project-wide rates for Additional Costs items
+  final Map<String, double>? tenderSummaryInputs;
+  final double? purlinInstallRate;
+  final double? purlinFactor;
   final double?
   installationCostRate; // Default: 0 for Installation Cost (per tonne of Mass(T) 1.15)
   final String?
@@ -400,6 +403,9 @@ class Project {
     this.totalHrsMultiplier,
     this.indirectCostRate,
     this.additionalItemRateOverrides,
+    this.tenderSummaryInputs,
+    this.purlinInstallRate,
+    this.purlinFactor,
     this.installationCostRate,
     this.installationCategory,
     // Building labels
@@ -483,6 +489,9 @@ class Project {
     double? totalHrsMultiplier,
     double? indirectCostRate,
     Map<String, double>? additionalItemRateOverrides,
+    Map<String, double>? tenderSummaryInputs,
+    double? purlinInstallRate,
+    double? purlinFactor,
     double? installationCostRate,
     String? installationCategory,
     // Building labels
@@ -543,6 +552,9 @@ class Project {
       indirectCostRate: indirectCostRate ?? this.indirectCostRate,
       additionalItemRateOverrides:
           additionalItemRateOverrides ?? this.additionalItemRateOverrides,
+      tenderSummaryInputs: tenderSummaryInputs ?? this.tenderSummaryInputs,
+      purlinInstallRate: purlinInstallRate ?? this.purlinInstallRate,
+      purlinFactor: purlinFactor ?? this.purlinFactor,
       installationCostRate: installationCostRate ?? this.installationCostRate,
       installationCategory: installationCategory ?? this.installationCategory,
       buildingLabels: buildingLabels ?? this.buildingLabels,
@@ -603,6 +615,9 @@ class Project {
       'totalHrsMultiplier': totalHrsMultiplier,
       'indirectCostRate': indirectCostRate,
       'additionalItemRateOverrides': additionalItemRateOverrides,
+      'tenderSummaryInputs': tenderSummaryInputs,
+      'purlinInstallRate': purlinInstallRate,
+      'purlinFactor': purlinFactor,
       'installationCostRate': installationCostRate,
       'installationCategory': installationCategory,
       // Building labels
@@ -699,6 +714,11 @@ class Project {
           ?.map(
             (key, value) => MapEntry(key.toString(), (value as num).toDouble()),
           ),
+      tenderSummaryInputs: (json['tenderSummaryInputs'] as Map?)?.map(
+        (key, value) => MapEntry(key.toString(), (value as num).toDouble()),
+      ),
+      purlinInstallRate: (json['purlinInstallRate'] as num?)?.toDouble(),
+      purlinFactor: (json['purlinFactor'] as num?)?.toDouble(),
       installationCostRate: json['installationCostRate'] != null
           ? (json['installationCostRate'] as num).toDouble()
           : 0.0,
