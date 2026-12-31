@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
@@ -154,7 +155,7 @@ class ProjectFiltersToolbar extends ConsumerWidget {
             ),
 
             // ── Sort direction toggle ────────────────────────────
-            Tooltip(
+            SafeTooltip(
               message: filters.sortAscending ? 'Ascending' : 'Descending',
               child: InkWell(
                 onTap: () {

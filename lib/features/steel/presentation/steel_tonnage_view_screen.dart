@@ -8,6 +8,8 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/providers/steel_providers.dart';
 import '../../../core/providers/project_provider.dart';
+import '../../../core/providers/active_project_workspace_provider.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../data/models/project.dart';
 import 'widgets/live_summary_card.dart';
 import 'widgets/details_row_card.dart';
@@ -22,7 +24,11 @@ class SteelTonnageViewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final screenWidth = MediaQuery.of(context).size.width;
     final padding = Responsive.padding(screenWidth);
-    final rowsAsync = ref.watch(steelRowsProvider(''));
+    final user = ref.watch(effectiveCurrentUserProvider).valueOrNull;
+    final workspaceKey = user == null || user.isAdmin
+        ? null
+        : ref.watch(activeProjectWorkspaceProvider(user.id)).valueOrNull;
+    final rowsAsync = ref.watch(steelRowsProvider(workspaceKey ?? ''));
     final projectsAsync = ref.watch(watchProjectsProvider);
 
     return AppShell(

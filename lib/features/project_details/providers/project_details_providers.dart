@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repositories_provider.dart';
+import '../../../core/providers/project_provider.dart';
 import '../../../data/models/project.dart';
 import '../../../data/models/project_comment.dart';
 import '../../../data/models/project_revision.dart';
@@ -7,11 +8,8 @@ import '../../../data/models/activity_log.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/providers/activity_log_provider.dart';
 
-/// Watch all projects (from existing provider)
-final projectsStreamProvider = StreamProvider<List<Project>>((ref) {
-  final repository = ref.watch(projectRepositoryProvider);
-  return repository.watchProjects();
-});
+/// Shared project stream, automatically limited to the active workspace.
+final projectsStreamProvider = watchProjectsProvider;
 
 /// Watch a single project by projectKey
 final projectByKeyProvider = StreamProvider.family<Project?, String>((
@@ -113,7 +111,9 @@ final filteredProjectsProvider = Provider<List<Project>>((ref) {
 
   return projectsAsync.when(
     data: (projects) {
-      var filtered = projects;
+      // The upstream project list may be immutable (for example, a const empty
+      // list or a provider snapshot). Sorting below must work on our own copy.
+      var filtered = List<Project>.of(projects);
 
       // Search filter
       if (filters.searchQuery.isNotEmpty) {

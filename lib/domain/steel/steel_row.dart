@@ -50,6 +50,7 @@ class SteelRow {
   static const hPerMem = 'h/mem';
   static const rollingCamber = 'Rolling/Camber';
   static const comments = 'Comments';
+  static const summaryGroup = 'Summary Group';
 
   /// Calculated field names (exact order for display)
   static const calculatedFields = [

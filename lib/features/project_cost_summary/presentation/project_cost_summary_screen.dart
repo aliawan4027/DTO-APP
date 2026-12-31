@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_provider.dart';
@@ -182,7 +183,7 @@ class _ProjectCostSummaryScreenState
   }
 
   Future<void> _saveInputs(Project project, Map<String, double> values) async {
-    final user = ref.read(currentUserProvider).value;
+    final user = ref.read(effectiveCurrentUserProvider).value;
     if (user == null) return;
     setState(() => _saving = true);
     try {
@@ -314,7 +315,7 @@ class _ProjectCostSummaryScreenState
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1600),
+          constraints: const BoxConstraints(maxWidth: 2000),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -357,6 +358,7 @@ class _ProjectCostSummaryScreenState
                 const Center(child: CircularProgressIndicator())
               else if (summary != null)
                 summary.when(
+                  skipLoadingOnReload: true,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (error, _) =>
@@ -374,7 +376,35 @@ class _ProjectCostSummaryScreenState
                             Icons.table_chart_outlined,
                           ),
                           const SizedBox(height: 8),
-                          _overviewTable(project, report),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (constraints.maxWidth < 1100) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _overviewTable(project, report),
+                                    const SizedBox(height: 8),
+                                    _allocationTable(report),
+                                  ],
+                                );
+                              }
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 7,
+                                    child: _overviewTable(project, report),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: 3,
+                                    child: _allocationTable(report),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                           if (report.hasIncompleteOffshoreRates)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
@@ -389,8 +419,7 @@ class _ProjectCostSummaryScreenState
                     Widget sectionCard(TenderSection section) =>
                         SummarySectionCard(
                           key: ValueKey(section.title),
-                          initiallyExpanded:
-                              section.title == 'Hot Rolled Steel Supply',
+                          initiallyExpanded: false,
                           title: section.title,
                           count: section.lines.length,
                           subtotal: _money(section.total),
@@ -447,12 +476,12 @@ class _ProjectCostSummaryScreenState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 SizedBox(
-                                  width: available * .65,
+                                  width: available * .5,
                                   child: leftColumn,
                                 ),
                                 const SizedBox(width: 10),
                                 SizedBox(
-                                  width: available * .35,
+                                  width: available * .5,
                                   child: sections,
                                 ),
                               ],
@@ -610,10 +639,8 @@ class _ProjectCostSummaryScreenState
           cells: [
             for (final (index, value) in row.indexed)
               DataCell(
-                index == 5 &&
-                        (row.first == 'Steel Fabrication & Supply' ||
-                            row.first == 'Site Erection & Installation')
-                    ? Tooltip(
+                index == 5 && row.first == 'Steel Fabrication & Supply'
+                    ? SafeTooltip(
                         message: 'Edit offshore rate',
                         child: InkWell(
                           onTap: _saving
@@ -653,6 +680,48 @@ class _ProjectCostSummaryScreenState
           ],
         ),
     ], overview.headers);
+  }
+
+  Widget _allocationTable(TenderSummary report) {
+    if (report.steelGroupSummaries.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Hot rolled allocation',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Assign a Summary group to STEEL rows to show the tonnage split.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Hot rolled allocation',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 5),
+        _table(
+          [
+            for (final group in report.steelGroupSummaries)
+              DataRow(
+                cells: [
+                  DataCell(Text(group.label)),
+                  DataCell(Text(_number(group.tons))),
+                  DataCell(Text(_money(group.cost))),
+                ],
+              ),
+          ],
+          const ['Summary group', 'Tons', 'Cost'],
+        ),
+      ],
+    );
   }
 
   Widget _table(List<DataRow> rows, List<String> headers) => SummaryTable(

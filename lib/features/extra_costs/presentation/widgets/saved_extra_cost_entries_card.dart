@@ -32,6 +32,7 @@ class SavedExtraCostEntriesCard extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             rowsAsync.when(
+              skipLoadingOnReload: true,
               data: (rows) {
                 final active = rows.where((row) {
                   final calculated = ExtraCostCalculator.calculate(

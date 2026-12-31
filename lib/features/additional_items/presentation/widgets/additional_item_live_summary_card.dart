@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -21,6 +22,7 @@ class AdditionalItemLiveSummaryCard extends ConsumerWidget {
     final savedRowsAsync = ref.watch(additionalItemRowsProvider(projectKey));
 
     return savedRowsAsync.when(
+      skipLoadingOnReload: true,
       data: (savedRows) {
         // Combine saved and unsaved rows
         final allRows = [...savedRows, ...unsavedRows];
@@ -126,7 +128,7 @@ class AdditionalItemLiveSummaryCard extends ConsumerWidget {
     Color color, {
     bool isTotal = false,
   }) {
-    return Tooltip(
+    return SafeTooltip(
       message: '$label: \$${_formatNumber(value)}',
       waitDuration: const Duration(milliseconds: 500),
       child: Container(

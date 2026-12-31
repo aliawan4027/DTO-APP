@@ -12,11 +12,8 @@ import '../../../core/providers/project_provider.dart';
 import '../../../core/providers/steel_providers.dart';
 import '../../../data/models/project.dart';
 import '../../../domain/steel/steel_row.dart';
-import '../../dashboard/widgets/project_live_summary_card.dart';
 import 'widgets/project_selector.dart';
-import 'widgets/project_rate_config.dart';
 import 'widgets/steel_calculator_widget.dart';
-import 'widgets/cost_matrix_variables_panel.dart';
 import 'widgets/saved_entries_card.dart';
 
 /// Steel Tonnage Calculator - main screen with HTML-inspired styling
@@ -31,50 +28,32 @@ class SteelTonnageScreen extends ConsumerStatefulWidget {
 
 class _SteelTonnageScreenState extends ConsumerState<SteelTonnageScreen> {
   String? _selectedProjectKey;
+  String? _projectDefaultsKey;
   final List<SteelRow> _unsavedRows = [];
   String? _currentBuilding; // Track current building label
 
   @override
   void initState() {
     super.initState();
+    _selectedProjectKey = widget.initialProjectKey;
     _addBlankRow();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Auto-select project if initialProjectKey is provided
-    if (widget.initialProjectKey != null && _selectedProjectKey == null) {
-      // Wait for projects to load
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final projectsAsync = ref.read(watchProjectsProvider);
-        projectsAsync.whenData((projects) {
-          final project = projects.cast<Project?>().firstWhere(
-            (p) => p?.projectKey == widget.initialProjectKey,
-            orElse: () => null,
-          );
-
-          if (project != null) {
-            setState(() {
-              _selectedProjectKey = widget.initialProjectKey;
-
-              // Initialize building from project
-              if (project.buildingLabels != null &&
-                  project.buildingLabels!.isNotEmpty) {
-                _currentBuilding = project.buildingLabels!.first;
-              }
-
-              // Update all unsaved rows with project key and building
-              for (var i = 0; i < _unsavedRows.length; i++) {
-                _unsavedRows[i] = _unsavedRows[i].copyWith(
-                  projectKey: widget.initialProjectKey,
-                  buildingLabel: _currentBuilding,
-                );
-              }
-            });
-          }
-        });
-      });
+  void didUpdateWidget(covariant SteelTonnageScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextProjectKey = widget.initialProjectKey;
+    if (nextProjectKey != null &&
+        nextProjectKey != oldWidget.initialProjectKey) {
+      _selectedProjectKey = nextProjectKey;
+      _projectDefaultsKey = null;
+      _currentBuilding = null;
+      for (var i = 0; i < _unsavedRows.length; i++) {
+        _unsavedRows[i] = _unsavedRows[i].copyWith(
+          projectKey: nextProjectKey,
+          buildingLabel: null,
+        );
+      }
     }
   }
 
@@ -205,7 +184,7 @@ class _SteelTonnageScreenState extends ConsumerState<SteelTonnageScreen> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final currentUserAsync = ref.watch(currentUserProvider);
+    final currentUserAsync = ref.watch(effectiveCurrentUserProvider);
 
     final userId = currentUserAsync.when(
       data: (user) => user?.id ?? 'unknown',
@@ -301,6 +280,8 @@ class _SteelTonnageScreenState extends ConsumerState<SteelTonnageScreen> {
     );
     setState(() {
       _selectedProjectKey = projectKey;
+      _projectDefaultsKey = project == null ? null : projectKey;
+      _currentBuilding = null;
       if (project?.buildingLabels?.isNotEmpty ?? false) {
         _currentBuilding = project!.buildingLabels!.first;
       }
@@ -315,99 +296,103 @@ class _SteelTonnageScreenState extends ConsumerState<SteelTonnageScreen> {
 
   Widget _buildCalculatorWorkspace(String userId) {
     final projectsAsync = ref.watch(watchProjectsProvider);
+    final projects = projectsAsync.valueOrNull ?? const <Project>[];
+    final project = projects.cast<Project?>().firstWhere(
+      (p) => p?.projectKey == _selectedProjectKey,
+      orElse: () => null,
+    );
 
-    return projectsAsync.when(
-      data: (projects) {
-        final project = projects.cast<Project?>().firstWhere(
-          (p) => p?.projectKey == _selectedProjectKey,
-          orElse: () => null,
-        );
+    final buildingLabels = project?.buildingLabels ?? [];
+    final projectKey = _selectedProjectKey!;
 
-        final buildingLabels = project?.buildingLabels ?? [];
-        final projectKey = _selectedProjectKey!;
+    if (project != null && _projectDefaultsKey != projectKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _selectedProjectKey != projectKey) return;
+        setState(() {
+          _projectDefaultsKey = projectKey;
+          _currentBuilding ??= project.buildingLabels?.isNotEmpty == true
+              ? project.buildingLabels!.first
+              : null;
+          for (var i = 0; i < _unsavedRows.length; i++) {
+            _unsavedRows[i] = _unsavedRows[i].copyWith(
+              projectKey: projectKey,
+              buildingLabel: _currentBuilding,
+            );
+          }
+        });
+      });
+    }
 
-        return CalculatorReferenceLayout(
-          quoteNumber: project?.id ?? projectKey,
-          projectPicker: ProjectSelector(
-            key: ValueKey('steel_project_$projectKey'),
-            selectedProjectKey: projectKey,
-            onProjectSelected: _selectProject,
-            includeDisplayId: false,
-            showFieldLabel: false,
+    return CalculatorReferenceLayout(
+      quoteNumber:
+          project?.id ?? Project.quoteNumberFromProjectKey(projectKey) ?? '',
+      projectPicker: ProjectSelector(
+        key: ValueKey('steel_project_$projectKey'),
+        selectedProjectKey: projectKey,
+        onProjectSelected: _selectProject,
+        includeDisplayId: false,
+        showFieldLabel: false,
+      ),
+      headerActions: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => context.go('/purlins?projectKey=$projectKey'),
+            icon: const Icon(Icons.calculate_outlined, size: 16),
+            label: const Text('Calculate Purlins'),
           ),
-          headerActions: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => context.go('/purlins?projectKey=$projectKey'),
-                icon: const Icon(Icons.calculate_outlined, size: 16),
-                label: const Text('Calculate Purlins'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.go('/additional-items?projectKey=$projectKey'),
-                icon: const Icon(Icons.view_list_outlined, size: 16),
-                label: const Text('Calculate Additional Items'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => context.go(
-                  Uri(
-                    path: '/extra-costs',
-                    queryParameters: {'projectKey': projectKey},
-                  ).toString(),
-                ),
-                icon: const Icon(Icons.attach_money, size: 16),
-                label: const Text('Extra Costs'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => context.go(
-                  Uri(
-                    path: '/project-cost-summary',
-                    queryParameters: {'projectKey': projectKey},
-                  ).toString(),
-                ),
-                icon: const Icon(Icons.summarize_outlined, size: 16),
-                label: const Text('Project Cost Summary'),
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: () =>
+                context.go('/additional-items?projectKey=$projectKey'),
+            icon: const Icon(Icons.view_list_outlined, size: 16),
+            label: const Text('Calculate Additional Items'),
           ),
-          editor: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SteelCalculatorWidget(
-                projectKey: projectKey,
-                userId: userId,
-                unsavedRows: _unsavedRows,
-                onAddRow: _addBlankRow,
-                onUpdateRow: _updateRow,
-                onDeleteRow: _deleteRow,
-                onCopyRowDown: _copyRowDown,
-                onCycleBuildingUp: (rowIndex) =>
-                    _cycleBuildingUp(buildingLabels, rowIndex),
-                onSaveAllRows: () => _saveAllRows(context),
-                onSaveSuccess: _clearUnsavedRows,
-                onBuildingChanged: _setCurrentBuilding,
-                onMoveToNextBuilding: () => _moveToNextBuilding(buildingLabels),
-                currentBuilding: _currentBuilding,
-                compactLayout: true,
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: () => context.go(
+              Uri(
+                path: '/extra-costs',
+                queryParameters: {'projectKey': projectKey},
+              ).toString(),
+            ),
+            icon: const Icon(Icons.attach_money, size: 16),
+            label: const Text('Extra Costs'),
           ),
-          memberSchedule: SavedEntriesCard(projectKey: projectKey),
-          itemVariables: CostMatrixVariablesPanel(
+          OutlinedButton.icon(
+            onPressed: () => context.go(
+              Uri(
+                path: '/project-cost-summary',
+                queryParameters: {'projectKey': projectKey},
+              ).toString(),
+            ),
+            icon: const Icon(Icons.summarize_outlined, size: 16),
+            label: const Text('Project Cost Summary'),
+          ),
+        ],
+      ),
+      editor: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SteelCalculatorWidget(
             projectKey: projectKey,
-            unsavedSteelRows: _unsavedRows,
+            userId: userId,
+            unsavedRows: _unsavedRows,
+            onAddRow: _addBlankRow,
+            onUpdateRow: _updateRow,
+            onDeleteRow: _deleteRow,
+            onCopyRowDown: _copyRowDown,
+            onCycleBuildingUp: (rowIndex) =>
+                _cycleBuildingUp(buildingLabels, rowIndex),
+            onSaveAllRows: () => _saveAllRows(context),
+            onSaveSuccess: _clearUnsavedRows,
+            onBuildingChanged: _setCurrentBuilding,
+            onMoveToNextBuilding: () => _moveToNextBuilding(buildingLabels),
+            currentBuilding: _currentBuilding,
+            compactLayout: true,
           ),
-          projectVariables: ProjectRateConfig(projectKey: projectKey),
-          liveSummary: ProjectLiveSummaryCard(
-            projectKey: projectKey,
-            unsavedSteelRows: _unsavedRows,
-          ),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, st) => Center(child: Text('Error: $e')),
+        ],
+      ),
+      memberSchedule: SavedEntriesCard(projectKey: projectKey),
     );
   }
 }

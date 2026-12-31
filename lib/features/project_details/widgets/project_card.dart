@@ -17,6 +17,7 @@ class ProjectCard extends ConsumerStatefulWidget {
   final int index;
   final bool isExpanded;
   final VoidCallback onToggleExpand;
+  final VoidCallback onOpenWorkspace;
 
   const ProjectCard({
     super.key,
@@ -24,6 +25,7 @@ class ProjectCard extends ConsumerStatefulWidget {
     required this.index,
     required this.isExpanded,
     required this.onToggleExpand,
+    required this.onOpenWorkspace,
   });
 
   @override
@@ -102,6 +104,7 @@ class _ProjectCardState extends ConsumerState<ProjectCard> {
             isEditing: _editing,
             commentCount: commentCount,
             onToggleExpand: _editing ? () {} : widget.onToggleExpand,
+            onOpenWorkspace: widget.onOpenWorkspace,
             onEdit: _editing ? _closeEdit : _openEdit,
             onViewRevisions: () => _openRevisions(context, p),
             onOpenDrawer: _openDrawer,

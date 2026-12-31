@@ -55,19 +55,34 @@ class ProjectCostSummaryExport {
         ],
       for (final table in tables.skip(1))
         for (final row in table.rows)
-          [
-            project.id,
-            project.name,
-            table.title,
-            row[0],
-            row[1],
-            row[2],
-            row[3],
-            row[4],
-            row[5],
-            null,
-            null,
-          ],
+          if (table.title == 'Hot Rolled Tonnage Allocation')
+            [
+              project.id,
+              project.name,
+              table.title,
+              '',
+              row[0],
+              row[1],
+              'Tons',
+              null,
+              row[2],
+              null,
+              null,
+            ]
+          else
+            [
+              project.id,
+              project.name,
+              table.title,
+              row[0],
+              row[1],
+              row[2],
+              row[3],
+              row[4],
+              row[5],
+              null,
+              null,
+            ],
     ];
   }
 
@@ -80,14 +95,30 @@ class ProjectCostSummaryExport {
     double? offshore(int index) => index < report.offshoreSectionTotals.length
         ? report.offshoreSectionTotals[index]
         : null;
-    final cumulative = report.sections
-        .take(3)
-        .fold<double>(0, (v, s) => v + s.total);
-    final offshoreValues = [for (var i = 0; i < 3; i++) offshore(i)];
-    final offshoreCumulative = report.offshoreTotal == null
+    final localCosts = [
+      for (final section in report.sections) section.total.roundToDouble(),
+    ];
+    final cumulative = localCosts.take(3).fold<double>(0, (v, n) => v + n);
+    final offshoreCosts = [
+      localCosts[0],
+      offshore(1),
+      localCosts[2],
+      localCosts[3],
+      localCosts[4],
+    ];
+    final offshoreCumulative =
+        offshoreCosts[0] == null ||
+            offshoreCosts[1] == null ||
+            offshoreCosts[2] == null
         ? null
-        : offshoreValues.fold<double>(0, (v, n) => v + (n ?? 0));
+        : offshoreCosts.take(3).fold<double>(0, (sum, value) => sum + value!);
     final totalTons = report.steelTons + report.purlinTons;
+    final totalCost = cumulative + localCosts[3] + localCosts[4];
+    final offshoreTotalCost = offshoreCumulative == null
+        ? null
+        : offshoreCumulative +
+              (offshoreCosts[3] ?? 0) +
+              (offshoreCosts[4] ?? 0);
     return ExportTable(
       'Tender Summary',
       const [
@@ -100,7 +131,7 @@ class ProjectCostSummaryExport {
         'Offshore cost',
       ],
       [
-        for (final (index, section) in report.sections.indexed) ...[
+        for (final (index, _) in report.sections.indexed) ...[
           [
             [
               'Indirect Costs',
@@ -113,28 +144,30 @@ class ProjectCostSummaryExport {
                 ? report.steelTons
                 : index == 3
                 ? report.purlinTons
-                : null,
+                : 0.0,
             index < 4 ? 'Tons' : '',
-            rate(
-              section.total,
-              index < 3
-                  ? report.steelTons
-                  : index == 3
-                  ? report.purlinTons
-                  : null,
-            ),
-            section.total,
-            index == 1 && report.offshoreFabricationRate != null
-                ? report.offshoreFabricationRate
+            index == 4 && localCosts[index] == 0
+                ? 0.0
                 : rate(
-                    offshore(index),
+                    localCosts[index],
                     index < 3
                         ? report.steelTons
                         : index == 3
                         ? report.purlinTons
                         : null,
                   ),
-            offshore(index),
+            localCosts[index],
+            index == 4 && offshoreCosts[index] == 0
+                ? 0.0
+                : rate(
+                    offshoreCosts[index],
+                    index < 3
+                        ? report.steelTons
+                        : index == 3
+                        ? report.purlinTons
+                        : null,
+                  ),
+            offshoreCosts[index],
           ],
           if (index == 2)
             [
@@ -151,15 +184,25 @@ class ProjectCostSummaryExport {
           'Total tender sum',
           totalTons,
           'Tons',
-          rate(report.total, totalTons),
-          report.total,
-          rate(report.offshoreTotal, totalTons),
-          report.offshoreTotal,
+          rate(totalCost, totalTons),
+          totalCost,
+          rate(offshoreTotalCost, totalTons),
+          offshoreTotalCost,
         ],
       ],
       const [245, 75, 55, 100, 110, 100, 113],
     );
   }
+
+  static ExportTable steelAllocation(TenderSummary report) => ExportTable(
+    'Hot Rolled Tonnage Allocation',
+    const ['Summary group', 'Tons', 'Cost'],
+    [
+      for (final group in report.steelGroupSummaries)
+        [group.label, group.tons, group.cost],
+    ],
+    const [245, 75, 110],
+  );
 
   static List<ExportTable> tables(
     TenderSummary report,
@@ -167,6 +210,7 @@ class ProjectCostSummaryExport {
   ) {
     return [
       overview(report),
+      steelAllocation(report),
       for (final section in report.sections)
         ExportTable(
           section.title,
@@ -215,9 +259,10 @@ class ProjectCostSummaryExport {
     final base = tables(report, const {});
     return [
       base.first,
+      base[1],
       for (final (index, section) in report.sections.indexed)
-        ExportTable(section.title, base[index + 1].headers, [
-          ...base[index + 1].rows.take(section.lines.length),
+        ExportTable(section.title, base[index + 2].headers, [
+          ...base[index + 2].rows.take(section.lines.length),
           if (index == 1) ...[
             for (final step in [true, false])
               [
@@ -273,7 +318,7 @@ class ProjectCostSummaryExport {
                         (index == 3 ? report.purlinTons : report.steelTons),
               null,
             ],
-        ], base[index + 1].widths),
+        ], base[index + 2].widths),
     ];
   }
 

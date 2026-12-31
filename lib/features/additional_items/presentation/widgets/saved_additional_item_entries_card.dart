@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -43,6 +44,7 @@ class _SavedAdditionalItemEntriesCardState
             ),
             SizedBox(height: AppTheme.spacing16),
             rowsAsync.when(
+              skipLoadingOnReload: true,
               data: (rows) {
                 if (rows.isEmpty) {
                   return Center(
@@ -562,7 +564,7 @@ class _SavedAdditionalItemEntriesCardState
 
   DataCell _buildCell(String value, double width, TextStyle style) {
     return DataCell(
-      Tooltip(
+      SafeTooltip(
         message: value,
         waitDuration: const Duration(milliseconds: 500),
         child: SizedBox(

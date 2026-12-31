@@ -171,7 +171,7 @@ class _ProjectRevisionDialogState extends ConsumerState<ProjectRevisionDialog> {
     if (!mounted) return;
     setState(() => _busy = true);
     try {
-      final user = ref.read(currentUserProvider).valueOrNull;
+      final user = ref.read(effectiveCurrentUserProvider).valueOrNull;
       final letter = _currentProject.revisionLetter;
       final displayId = '${_currentProject.baseId}-$letter';
       final revisions = ref.read(revisionRepositoryProvider);
@@ -236,7 +236,7 @@ class _ProjectRevisionDialogState extends ConsumerState<ProjectRevisionDialog> {
       revisions.sort((a, b) => a.revision.compareTo(b.revision));
       final letter = revisionsRepo.getNextRevision(revisions.last.revision);
       final displayId = '${_currentProject.baseId}-$letter';
-      final user = ref.read(currentUserProvider).valueOrNull;
+      final user = ref.read(effectiveCurrentUserProvider).valueOrNull;
       final snapshot = await revisionsRepo.captureSnapshot(
         projectKey: _projectKey,
         projectData: _currentProject.toJson(),
@@ -317,7 +317,7 @@ class _ProjectRevisionDialogState extends ConsumerState<ProjectRevisionDialog> {
         acceptedRevision: savedRevision.revision,
         version: before.version,
       );
-      final user = ref.read(currentUserProvider).valueOrNull;
+      final user = ref.read(effectiveCurrentUserProvider).valueOrNull;
       final saved = await ref
           .read(projectRepositoryProvider)
           .updateProjectWithVersion(

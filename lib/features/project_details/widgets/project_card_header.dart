@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/project_summary_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -19,6 +20,7 @@ class ProjectCardHeader extends ConsumerWidget {
   final VoidCallback onEdit;
   final VoidCallback onViewRevisions;
   final VoidCallback onOpenDrawer;
+  final VoidCallback onOpenWorkspace;
 
   const ProjectCardHeader({
     super.key,
@@ -31,6 +33,7 @@ class ProjectCardHeader extends ConsumerWidget {
     required this.onEdit,
     required this.onViewRevisions,
     required this.onOpenDrawer,
+    required this.onOpenWorkspace,
   });
 
   @override
@@ -81,6 +84,7 @@ class ProjectCardHeader extends ConsumerWidget {
                   onEdit: onEdit,
                   onRevisions: onViewRevisions,
                   onDrawer: onOpenDrawer,
+                  onOpenWorkspace: onOpenWorkspace,
                 )
               : _FullRow(
                   project: project,
@@ -94,6 +98,7 @@ class ProjectCardHeader extends ConsumerWidget {
                   onEdit: onEdit,
                   onRevisions: onViewRevisions,
                   onDrawer: onOpenDrawer,
+                  onOpenWorkspace: onOpenWorkspace,
                 ),
         ),
       ),
@@ -115,6 +120,7 @@ class _FullRow extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onRevisions;
   final VoidCallback onDrawer;
+  final VoidCallback onOpenWorkspace;
 
   const _FullRow({
     required this.project,
@@ -128,6 +134,7 @@ class _FullRow extends StatelessWidget {
     required this.onEdit,
     required this.onRevisions,
     required this.onDrawer,
+    required this.onOpenWorkspace,
   });
 
   @override
@@ -146,7 +153,7 @@ class _FullRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Tooltip(
+              SafeTooltip(
                 message: project.displayId,
                 child: Text(
                   project.displayId,
@@ -174,7 +181,7 @@ class _FullRow extends StatelessWidget {
         // ── Project Name ───────────────────────────────────────
         Expanded(
           flex: 4,
-          child: Tooltip(
+          child: SafeTooltip(
             message: project.name,
             child: Text(
               project.name,
@@ -239,6 +246,7 @@ class _FullRow extends StatelessWidget {
           onEdit: onEdit,
           onRevisions: onRevisions,
           onDrawer: onDrawer,
+          onOpenWorkspace: onOpenWorkspace,
         ),
       ],
     );
@@ -259,6 +267,7 @@ class _CompactRow extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onRevisions;
   final VoidCallback onDrawer;
+  final VoidCallback onOpenWorkspace;
 
   const _CompactRow({
     required this.project,
@@ -272,6 +281,7 @@ class _CompactRow extends StatelessWidget {
     required this.onEdit,
     required this.onRevisions,
     required this.onDrawer,
+    required this.onOpenWorkspace,
   });
 
   @override
@@ -315,6 +325,7 @@ class _CompactRow extends StatelessWidget {
               onEdit: onEdit,
               onRevisions: onRevisions,
               onDrawer: onDrawer,
+              onOpenWorkspace: onOpenWorkspace,
             ),
           ],
         ),
@@ -462,6 +473,7 @@ class _Actions extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onRevisions;
   final VoidCallback onDrawer;
+  final VoidCallback onOpenWorkspace;
 
   const _Actions({
     required this.isExpanded,
@@ -472,6 +484,7 @@ class _Actions extends StatelessWidget {
     required this.onEdit,
     required this.onRevisions,
     required this.onDrawer,
+    required this.onOpenWorkspace,
   });
 
   @override
@@ -479,6 +492,12 @@ class _Actions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        _headerIconBtn(
+          icon: Icons.play_circle_outline,
+          tooltip: 'Open project workspace',
+          onTap: onOpenWorkspace,
+          color: tint.base,
+        ),
         // Comment icon + live badge
         Stack(
           clipBehavior: Clip.none,
@@ -555,7 +574,7 @@ class _Actions extends StatelessWidget {
     required VoidCallback onTap,
     Color? color,
   }) {
-    return Tooltip(
+    return SafeTooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,

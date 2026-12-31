@@ -227,7 +227,10 @@ class ExportReportData {
       final calculated = PurlinCalculator.calculateFromPurlinSection(
         inputs: row.inputs,
         section: section,
-        projectSettings: const {'purlinFactor': 1.10, 'installRate': 10.0},
+        projectSettings: {
+          'purlinFactor': project.purlinFactor ?? 1.10,
+          'installRate': project.purlinInstallRate ?? 10.0,
+        },
       );
       if (calculated.totalCost == null) continue;
       final total = calculated.totalCost!;

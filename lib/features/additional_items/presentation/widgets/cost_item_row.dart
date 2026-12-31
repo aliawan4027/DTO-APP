@@ -7,6 +7,15 @@ class CostItemRow extends StatefulWidget {
   final CostItem item;
   final bool isEditable;
   final bool canDelete;
+  final bool showActionColumn;
+  final bool compact;
+  final double codeWidth;
+  final double itemNameWidth;
+  final double quantityWidth;
+  final double rateWidth;
+  final double costWidth;
+  final double actionWidth;
+  final double columnGap;
   final Function(double) onQuantityChanged;
   final Function(double) onRateChanged;
   final VoidCallback onDelete;
@@ -17,6 +26,15 @@ class CostItemRow extends StatefulWidget {
     required this.item,
     required this.isEditable,
     required this.canDelete,
+    this.showActionColumn = false,
+    this.compact = false,
+    required this.codeWidth,
+    required this.itemNameWidth,
+    required this.quantityWidth,
+    required this.rateWidth,
+    required this.costWidth,
+    required this.actionWidth,
+    required this.columnGap,
     required this.onQuantityChanged,
     required this.onRateChanged,
     required this.onDelete,
@@ -90,124 +108,130 @@ class _CostItemRowState extends State<CostItemRow> {
     final accent = isDark
         ? Color.lerp(widget.categoryColor, Colors.white, .4)!
         : widget.categoryColor;
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Row(
-        children: [
-          // Code
-          SizedBox(
-            width: 50,
-            child: Text(
-              widget.item.code,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: colors.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          SizedBox(width: 12),
-          // Item Name
-          SizedBox(
-            width: 220,
-            child: Text(
-              widget.item.name,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: colors.onSurface,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          SizedBox(width: 12),
-          // Quantity Input
-          SizedBox(
-            width: 100,
-            child: TextField(
-              controller: _qtyController,
-              enabled: true, // Always editable
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                isDense: true,
-                filled: true,
-                fillColor: colors.surfaceContainerHighest,
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11, color: colors.onSurface),
-              onChanged: _handleQuantityChange,
-            ),
-          ),
-          SizedBox(width: 12),
-          // Rate Input (editable only if card has user-defined items)
-          SizedBox(
-            width: 100,
-            child: TextField(
-              controller: _rateController,
-              enabled: widget.isEditable,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                isDense: true,
-                filled: true,
-                fillColor: colors.surfaceContainerHighest,
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11, color: colors.onSurface),
-              onChanged: _handleRateChange,
-            ),
-          ),
-          SizedBox(width: 12),
-          // Cost (Read-only, Auto-calculated)
-          SizedBox(
-            width: 120,
-            child: Text(
-              '\$${cost.toStringAsFixed(2)}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: accent,
-              ),
-              textAlign: TextAlign.right,
-            ),
-          ),
-          if (widget.canDelete)
+      padding: EdgeInsets.only(bottom: widget.compact ? 4 : 8),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: widget.compact ? 34 : 40),
+        child: Row(
+          children: [
+            // Code
             SizedBox(
-              width: 50,
-              child: IconButton(
-                icon: Icon(Icons.delete, size: 16, color: AppColors.danger),
-                onPressed: widget.onDelete,
-                padding: EdgeInsets.zero,
-                constraints: BoxConstraints(),
+              width: widget.codeWidth,
+              child: Text(
+                widget.item.code,
+                style: TextStyle(
+                  fontSize: widget.compact ? 12 : 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
-        ],
+            SizedBox(width: widget.columnGap),
+            // Item Name
+            SizedBox(
+              width: widget.itemNameWidth,
+              child: Text(
+                widget.item.name,
+                style: TextStyle(
+                  fontSize: widget.compact ? 12 : 11,
+                  fontWeight: FontWeight.w500,
+                  color: colors.onSurface,
+                ),
+              ),
+            ),
+            SizedBox(width: widget.columnGap),
+            // Quantity Input
+            SizedBox(
+              width: widget.quantityWidth,
+              child: TextField(
+                controller: _qtyController,
+                enabled: true, // Always editable
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: widget.compact ? 4 : 8,
+                    vertical: widget.compact ? 3 : 4,
+                  ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 11, color: colors.onSurface),
+                onChanged: _handleQuantityChange,
+              ),
+            ),
+            SizedBox(width: widget.columnGap),
+            // Rate Input (editable only if card has user-defined items)
+            SizedBox(
+              width: widget.rateWidth,
+              child: TextField(
+                controller: _rateController,
+                enabled: widget.isEditable,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: widget.compact ? 4 : 8,
+                    vertical: widget.compact ? 3 : 4,
+                  ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 11, color: colors.onSurface),
+                onChanged: _handleRateChange,
+              ),
+            ),
+            SizedBox(width: widget.columnGap),
+            // Cost (Read-only, Auto-calculated)
+            SizedBox(
+              width: widget.costWidth,
+              child: Text(
+                '\$${cost.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
+                textAlign: TextAlign.right,
+              ),
+            ),
+            if (widget.showActionColumn)
+              SizedBox(
+                width: widget.actionWidth,
+                child: widget.canDelete
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.delete,
+                          size: widget.compact ? 13 : 16,
+                          color: AppColors.danger,
+                        ),
+                        onPressed: widget.onDelete,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        ),
       ),
     );
   }

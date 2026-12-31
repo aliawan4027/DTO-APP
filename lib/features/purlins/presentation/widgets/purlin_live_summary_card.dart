@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -23,7 +24,9 @@ class PurlinLiveSummaryCard extends ConsumerWidget {
     final sectionsAsync = ref.watch(purlinSectionsProvider);
 
     return savedRowsAsync.when(
+      skipLoadingOnReload: true,
       data: (savedRows) => sectionsAsync.when(
+        skipLoadingOnReload: true,
         data: (sections) {
           // Combine saved and unsaved rows
           final allRows = [...savedRows, ...unsavedRows];
@@ -178,7 +181,7 @@ class PurlinLiveSummaryCard extends ConsumerWidget {
     Color color, {
     bool isTotal = false,
   }) {
-    return Tooltip(
+    return SafeTooltip(
       message: '$label: $value',
       waitDuration: const Duration(milliseconds: 500),
       child: Container(

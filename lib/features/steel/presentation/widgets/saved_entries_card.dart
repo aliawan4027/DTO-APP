@@ -40,6 +40,7 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
         .valueOrNull;
 
     return projectsAsync.when(
+      skipLoadingOnReload: true,
       data: (projects) {
         final project = projects.cast<Project?>().firstWhere(
           (p) => p?.projectKey == widget.projectKey,
@@ -75,8 +76,11 @@ class _SavedEntriesCardState extends ConsumerState<SavedEntriesCard> {
         }
 
         return rowsAsync.when(
+          skipLoadingOnReload: true,
           data: (rows) => sectionsAsync.when(
+            skipLoadingOnReload: true,
             data: (sections) => ratesAsync.when(
+              skipLoadingOnReload: true,
               data: (rates) =>
                   _buildCard(context, rows, sections, rates, projectRates),
               loading: () => _buildEmptyState(context),

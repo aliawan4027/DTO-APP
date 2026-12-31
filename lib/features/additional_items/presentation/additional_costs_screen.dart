@@ -13,7 +13,6 @@ import '../../../core/providers/activity_log_provider.dart';
 import '../../../data/models/project.dart';
 import '../../../core/providers/project_provider.dart';
 import '../../../core/providers/repositories_provider.dart';
-import '../../dashboard/widgets/project_live_summary_card.dart';
 import '../../steel/presentation/widgets/project_selector.dart';
 import '../../../domain/additional_item/cost_category.dart';
 import '../../../domain/additional_item/cost_item.dart';
@@ -132,7 +131,7 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
         updatedAt: DateTime.now(),
       );
       final userUid =
-          ref.read(currentUserProvider).asData?.value?.id ?? 'current';
+          ref.read(effectiveCurrentUserProvider).asData?.value?.id ?? 'current';
       await ref
           .read(projectRepositoryProvider)
           .updateProjectWithVersion(
@@ -696,51 +695,115 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
   ) {
     return SingleChildScrollView(
       padding: EdgeInsets.all(Responsive.padding(screenWidth)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Left Column: Header + Categories + Grand Total
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Card
-                _buildHeaderCard(screenWidth, isDark, borderColor),
-                SizedBox(height: AppTheme.spacing16),
-                // Categories
-                ..._categories.map((category) {
-                  return Column(
-                    children: [
-                      CostCategoryCard(
-                        category: category,
-                        allowRateEditing: _isEditingRates,
-                        onCategoryUpdated: _updateCategory,
-                        onLocalContentChanged: () {
-                          setState(() => _hasLocalEdits = true);
-                        },
-                        onItemDeleted: _deleteItem,
-                      ),
-                      SizedBox(height: AppTheme.spacing16),
-                    ],
-                  );
-                }),
-                // Grand Total
-                _buildGrandTotalSection(),
-                SizedBox(height: AppTheme.spacing24),
-              ],
-            ),
-          ),
-          SizedBox(width: 16),
-          // Right Column: Project Live Summary
-          SizedBox(
-            width: 320,
-            child: ProjectLiveSummaryCard(
-              projectKey: _selectedProjectKey!,
-              unsavedAdditionalItemRows: _unsavedRows,
-            ),
-          ),
+          _buildHeaderCard(screenWidth, isDark, borderColor),
+          SizedBox(height: AppTheme.spacing16),
+          _buildCategoriesGrid(),
+          SizedBox(height: AppTheme.spacing16),
+          _buildGrandTotalSection(),
+          SizedBox(height: AppTheme.spacing24),
         ],
       ),
+    );
+  }
+
+  Widget _buildCategoriesGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep the category tables close to the reference proportions on very
+        // wide displays instead of stretching each card across oversized cells.
+        final gridWidth = constraints.maxWidth;
+        final columns = gridWidth >= 1200
+            ? 3
+            : gridWidth >= 720
+            ? 2
+            : 1;
+        const spacing = 8.0;
+        final categoriesByNumber = {
+          for (final category in _categories) category.categoryNumber: category,
+        };
+        const compactTable = true;
+        const mobileOrder = [1, 4, 5, 3, 2];
+
+        Widget categoryCard(int categoryNumber, double width) {
+          final category = categoriesByNumber[categoryNumber];
+          if (category == null) return SizedBox(width: width);
+          return SizedBox(
+            width: width,
+            child: CostCategoryCard(
+              key: ValueKey('additional-category-$categoryNumber'),
+              category: category,
+              allowRateEditing: _isEditingRates,
+              compactTable: compactTable,
+              onCategoryUpdated: _updateCategory,
+              onLocalContentChanged: () {
+                setState(() => _hasLocalEdits = true);
+              },
+              onItemDeleted: _deleteItem,
+            ),
+          );
+        }
+
+        Widget categoryRow(
+          List<int?> categoryNumbers, {
+          required List<double> weights,
+        }) {
+          final availableWidth =
+              gridWidth - spacing * (categoryNumbers.length - 1);
+          final totalWeight = weights.reduce((total, weight) => total + weight);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < categoryNumbers.length; index++) ...[
+                if (index > 0) const SizedBox(width: spacing),
+                SizedBox(
+                  width: availableWidth * weights[index] / totalWeight,
+                  child: categoryNumbers[index] == null
+                      ? const SizedBox.shrink()
+                      : categoryCard(
+                          categoryNumbers[index]!,
+                          availableWidth * weights[index] / totalWeight,
+                        ),
+                ),
+              ],
+            ],
+          );
+        }
+
+        final grid = columns == 3
+            ? Column(
+                children: [
+                  categoryRow(const [1, 4, 5], weights: const [1.5, 1.2, 1.3]),
+                  const SizedBox(height: spacing),
+                  categoryRow(const [3, 2], weights: const [1, 2]),
+                ],
+              )
+            : columns == 2
+            ? Column(
+                children: [
+                  categoryRow(const [1, 4], weights: const [1, 1]),
+                  const SizedBox(height: spacing),
+                  categoryRow(const [5, 3], weights: const [1, 1]),
+                  const SizedBox(height: spacing),
+                  categoryRow(const [2], weights: const [1]),
+                ],
+              )
+            : Column(
+                children: [
+                  for (var index = 0; index < mobileOrder.length; index++) ...[
+                    if (index > 0) const SizedBox(height: spacing),
+                    categoryCard(mobileOrder[index], gridWidth),
+                  ],
+                ],
+              );
+
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: gridWidth, child: grid),
+        );
+      },
     );
   }
 
@@ -756,29 +819,8 @@ class _AdditionalCostsScreenState extends ConsumerState<AdditionalCostsScreen> {
         children: [
           _buildHeaderCard(screenWidth, isDark, borderColor),
           SizedBox(height: AppTheme.spacing16),
-          // Project Live Summary (top)
-          ProjectLiveSummaryCard(
-            projectKey: _selectedProjectKey!,
-            unsavedAdditionalItemRows: _unsavedRows,
-          ),
+          _buildCategoriesGrid(),
           SizedBox(height: AppTheme.spacing16),
-          // Categories
-          ..._categories.map((category) {
-            return Column(
-              children: [
-                CostCategoryCard(
-                  category: category,
-                  allowRateEditing: _isEditingRates,
-                  onCategoryUpdated: _updateCategory,
-                  onLocalContentChanged: () {
-                    setState(() => _hasLocalEdits = true);
-                  },
-                  onItemDeleted: _deleteItem,
-                ),
-                SizedBox(height: AppTheme.spacing16),
-              ],
-            );
-          }),
           // Grand Total
           _buildGrandTotalSection(),
         ],

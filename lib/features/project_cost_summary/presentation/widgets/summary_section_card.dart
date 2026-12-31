@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
@@ -97,7 +98,7 @@ class _SummarySectionCardState extends State<SummarySectionCard> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Tooltip(
+                      SafeTooltip(
                         message: '${widget.count} lines',
                         child: Text(
                           '${widget.count}',

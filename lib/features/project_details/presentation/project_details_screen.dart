@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/active_project_workspace_provider.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/shared_sidebar_items.dart';
@@ -15,10 +17,22 @@ class ProjectDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final projects = ref.watch(filteredProjectsProvider);
-    final expandedCards = ref.watch(expandedCardsProvider);
+    final user = ref.watch(effectiveCurrentUserProvider).valueOrNull;
+    final activeKey = user == null || user.isAdmin
+        ? null
+        : ref.watch(activeProjectWorkspaceProvider(user.id)).valueOrNull;
     final allAsync = ref.watch(projectsStreamProvider);
-    final total = allAsync.value?.length ?? 0;
+    final projects = activeKey == null
+        ? ref.watch(filteredProjectsProvider)
+        : (allAsync.valueOrNull ?? [])
+              .where(
+                (project) => (project.projectKey ?? project.id) == activeKey,
+              )
+              .toList();
+    final expandedCards = ref.watch(expandedCardsProvider);
+    final total = activeKey == null
+        ? allAsync.value?.length ?? 0
+        : projects.length;
 
     final sw = MediaQuery.of(context).size.width;
     final p = Responsive.padding(sw);
@@ -87,7 +101,16 @@ class ProjectDetailsScreen extends ConsumerWidget {
               SizedBox(height: p * 0.75),
 
               // ── Filters toolbar ──────────────────────────────────
-              const ProjectFiltersToolbar(),
+              if (activeKey == null)
+                const ProjectFiltersToolbar()
+              else
+                Text(
+                  'This workspace shows only the project you opened.',
+                  style: TextStyle(
+                    fontSize: 13 * hs,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
 
               SizedBox(height: gap),
 
@@ -107,6 +130,36 @@ class ProjectDetailsScreen extends ConsumerWidget {
                         onToggleExpand: () {
                           final key = projects[i].projectKey;
                           if (key != null) toggleCardExpansion(ref, key);
+                        },
+                        onOpenWorkspace: () async {
+                          final projectKey =
+                              projects[i].projectKey ?? projects[i].id;
+                          if (user != null && !user.isAdmin) {
+                            try {
+                              final opened = await ref
+                                  .read(
+                                    activeProjectWorkspaceProvider(
+                                      user.id,
+                                    ).notifier,
+                                  )
+                                  .open(projectKey);
+                              if (!opened) return;
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Could not open the project workspace. Please retry.',
+                                    ),
+                                  ),
+                                );
+                              }
+                              return;
+                            }
+                          }
+                          if (context.mounted) {
+                            context.go('/steel?projectKey=$projectKey');
+                          }
                         },
                       ),
                       if (i < projects.length - 1) SizedBox(height: gap),

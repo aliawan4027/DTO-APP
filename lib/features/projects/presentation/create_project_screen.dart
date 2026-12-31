@@ -9,6 +9,7 @@ import '../../../core/widgets/shared_sidebar_items.dart';
 import '../../../core/providers/repositories_provider.dart';
 import '../../../core/providers/projects_provider.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/active_project_workspace_provider.dart';
 import '../../../core/providers/activity_log_provider.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../data/models/app_user.dart';
@@ -155,7 +156,7 @@ class _CreateProjectScreenState extends ConsumerState<CreateProjectScreen> {
 
       // Save the initial A revision before calculator edits begin, so later
       // revisions can restore the original entries and project ID.
-      final user = ref.read(currentUserProvider).valueOrNull;
+      final user = ref.read(effectiveCurrentUserProvider).valueOrNull;
       try {
         final revisionRepo = ref.read(revisionRepositoryProvider);
         final initialRevision = createdProject.revisionLetter;
@@ -326,9 +327,29 @@ class _CreateProjectScreenState extends ConsumerState<CreateProjectScreen> {
               ref.invalidate(projectsListProvider);
               // Wait for refresh
               await Future.delayed(Duration(milliseconds: 800));
-              if (context.mounted) {
-                context.go('/steel?projectKey=$projectKey');
+              if (!context.mounted) return;
+              final user = ref.read(effectiveCurrentUserProvider).valueOrNull;
+              if (user != null && !user.isAdmin) {
+                try {
+                  final opened = await ref
+                      .read(activeProjectWorkspaceProvider(user.id).notifier)
+                      .open(projectKey);
+                  if (!opened || !mounted) return;
+                } catch (_) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Project created, but the workspace could not be opened. Please retry from Project Details.',
+                        ),
+                      ),
+                    );
+                  }
+                  return;
+                }
               }
+              if (!mounted) return;
+              context.go('/steel?projectKey=$projectKey');
             },
             icon: Icon(Icons.calculate, size: 18),
             label: const Text('Calculate Tonnage'),
@@ -537,6 +558,7 @@ class _CreateProjectScreenState extends ConsumerState<CreateProjectScreen> {
                                         .where(
                                           (u) =>
                                               u.isActive &&
+                                              !u.isAdmin &&
                                               u.fullName != null &&
                                               u.fullName!.isNotEmpty,
                                         )
