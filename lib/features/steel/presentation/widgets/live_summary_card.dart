@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -34,8 +35,11 @@ class _LiveSummaryCardState extends ConsumerState<LiveSummaryCard> {
     final sectionsAsync = ref.watch(steelSectionsProvider);
 
     return rowsAsync.when(
+      skipLoadingOnReload: true,
       data: (savedRows) => ratesAsync.when(
+        skipLoadingOnReload: true,
         data: (rates) => sectionsAsync.when(
+          skipLoadingOnReload: true,
           data: (sections) {
             // Only use unsaved rows for live summary, filter out rows with no meaningful data
             final nonEmptyUnsavedRows = widget.unsavedRows.where((row) {
@@ -314,7 +318,7 @@ class _LiveSummaryCardState extends ConsumerState<LiveSummaryCard> {
   Widget _buildDetailLine(String label, dynamic value, {bool isBold = false}) {
     String formattedValue = '\$${_formatNumber(value)}';
 
-    return Tooltip(
+    return SafeTooltip(
       message: '$label: $formattedValue', // Show full value on hover
       waitDuration: const Duration(milliseconds: 500),
       child: Padding(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -243,7 +244,7 @@ class SavedSteelRow extends ConsumerWidget {
     TextStyle? style,
     bool isDark,
   ) {
-    return Tooltip(
+    return SafeTooltip(
       message: value, // Show complete value on hover
       waitDuration: const Duration(milliseconds: 500),
       child: Container(
@@ -318,6 +319,9 @@ class SavedSteelRow extends ConsumerWidget {
       SteelRow.comments: TextEditingController(
         text: row.inputs[SteelRow.comments] ?? '',
       ),
+      SteelRow.summaryGroup: TextEditingController(
+        text: row.inputs[SteelRow.summaryGroup] ?? '',
+      ),
     };
 
     String selectedTreatment = row.inputs[SteelRow.treatment] ?? '';
@@ -365,6 +369,11 @@ class SavedSteelRow extends ConsumerWidget {
                           'Comments',
                           controllers[SteelRow.comments]!,
                         ),
+                        const SizedBox(height: 12),
+                        _buildEditField(
+                          'Summary group',
+                          controllers[SteelRow.summaryGroup]!,
+                        ),
                       ],
                     ),
                   ),
@@ -382,7 +391,8 @@ class SavedSteelRow extends ConsumerWidget {
                   ElevatedButton(
                     onPressed: () {
                       // Create updated row with new values
-                      final updatedInputs = {
+                      final updatedInputs = <String, String>{
+                        ...row.inputs,
                         SteelRow.memberId: controllers[SteelRow.memberId]!.text,
                         SteelRow.drgNo: controllers[SteelRow.drgNo]!.text,
                         SteelRow.steelSection:
@@ -392,6 +402,8 @@ class SavedSteelRow extends ConsumerWidget {
                         SteelRow.unitLength:
                             controllers[SteelRow.unitLength]!.text,
                         SteelRow.comments: controllers[SteelRow.comments]!.text,
+                        SteelRow.summaryGroup:
+                            controllers[SteelRow.summaryGroup]!.text.trim(),
                       };
 
                       final updatedRow = row.copyWith(
@@ -503,7 +515,9 @@ class SavedSteelRow extends ConsumerWidget {
 
   Widget _buildEditField(String label, TextEditingController controller) {
     // Check if this is comments field
-    final isCommentsField = label.toLowerCase().contains('comment');
+    final isTextField =
+        label.toLowerCase().contains('comment') ||
+        label.toLowerCase().contains('summary group');
 
     return TextField(
       controller: controller,
@@ -512,10 +526,10 @@ class SavedSteelRow extends ConsumerWidget {
         border: const OutlineInputBorder(),
         isDense: true,
       ),
-      keyboardType: isCommentsField
+      keyboardType: isTextField
           ? TextInputType.text
           : const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: isCommentsField
+      inputFormatters: isTextField
           ? null
           : [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
     );

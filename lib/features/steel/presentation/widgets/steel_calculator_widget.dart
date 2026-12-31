@@ -187,204 +187,196 @@ class SteelCalculatorWidget extends ConsumerWidget {
         )
         .valueOrNull;
 
-    return projectsAsync.when(
-      data: (projects) {
-        // Find current project by projectKey
-        final project = projects.cast<Project?>().firstWhere(
-          (p) => p?.projectKey == projectKey,
-          orElse: () => null,
-        );
+    // Keep the calculator visible when the project stream reconnects. The
+    // active project is already known from the workspace route; project
+    // settings can fill in when the stream returns.
+    final projects = projectsAsync.valueOrNull ?? const <Project>[];
+    final project = projects.cast<Project?>().firstWhere(
+      (p) => p?.projectKey == projectKey,
+      orElse: () => null,
+    );
 
-        // Extract project-specific rates if available
-        Map<String, double>? projectRates;
-        if (project != null) {
-          projectRates = {
-            if (project.massIncludingWMultiplier != null)
-              'massIncludingW': project.massIncludingWMultiplier!,
-            if (project.processingRate != null)
-              'processing': project.processingRate!,
-            if (project.totalHrsMultiplier != null)
-              'totalHrs': project.totalHrsMultiplier!,
-            if (project.fabricationComplexity != null)
-              'fabricationComplexity': project.fabricationComplexity!,
-            if (project.indirectCostRate != null)
-              'indirect': project.indirectCostRate!,
-          };
-        }
-        if (summary != null) {
-          projectRates = {
-            ...?projectRates,
-            'fabricationRate': summary.matrixRates['fabricationCost'] ?? 0,
-            'hrsRate': summary.matrixRates['hrsRate'] ?? 0,
-            'fireRatingRate': summary.matrixRates['fireRating'] ?? 0,
-            'installationMarginRate':
-                summary.matrixRates['installationMargins'] ?? 0,
-            'overallProfitMarginRate':
-                summary.matrixRates['overallProfitMargins'] ?? 0,
-          };
-        }
+    // Extract project-specific rates if available
+    Map<String, double>? projectRates;
+    if (project != null) {
+      projectRates = {
+        if (project.massIncludingWMultiplier != null)
+          'massIncludingW': project.massIncludingWMultiplier!,
+        if (project.processingRate != null)
+          'processing': project.processingRate!,
+        if (project.totalHrsMultiplier != null)
+          'totalHrs': project.totalHrsMultiplier!,
+        if (project.fabricationComplexity != null)
+          'fabricationComplexity': project.fabricationComplexity!,
+        if (project.indirectCostRate != null)
+          'indirect': project.indirectCostRate!,
+      };
+    }
+    if (summary != null) {
+      projectRates = {
+        ...?projectRates,
+        'fabricationRate': summary.matrixRates['fabricationCost'] ?? 0,
+        'hrsRate': summary.matrixRates['hrsRate'] ?? 0,
+        'fireRatingRate': summary.matrixRates['fireRating'] ?? 0,
+        'installationMarginRate':
+            summary.matrixRates['installationMargins'] ?? 0,
+        'overallProfitMarginRate':
+            summary.matrixRates['overallProfitMargins'] ?? 0,
+      };
+    }
 
-        return Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusCard),
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(AppTheme.spacing16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Keep the building controls, but let the shared page header
-                // supply the section title in the compact calculator layout.
-                if (!compactLayout ||
-                    (project?.buildingLabels?.isNotEmpty ?? false))
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (!compactLayout)
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(AppTheme.spacing16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Keep the building controls, but let the shared page header
+            // supply the section title in the compact calculator layout.
+            if (!compactLayout ||
+                (project?.buildingLabels?.isNotEmpty ?? false))
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (!compactLayout)
+                    Text(
+                      'Steel Members - Enter Details',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  // Building selector and Move to Next button
+                  if (project != null &&
+                      project.buildingLabels != null &&
+                      project.buildingLabels!.isNotEmpty)
+                    Row(
+                      children: [
                         Text(
-                          'Steel Members - Enter Details',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          'Building:',
+                          style: Theme.of(context).textTheme.labelMedium,
                         ),
-                      // Building selector and Move to Next button
-                      if (project != null &&
-                          project.buildingLabels != null &&
-                          project.buildingLabels!.isNotEmpty)
-                        Row(
-                          children: [
-                            Text(
-                              'Building:',
-                              style: Theme.of(context).textTheme.labelMedium,
+                        SizedBox(width: AppTheme.spacing8),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppTheme.spacing12,
+                            vertical: AppTheme.spacing8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusInput,
                             ),
-                            SizedBox(width: AppTheme.spacing8),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppTheme.spacing12,
-                                vertical: AppTheme.spacing8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryBlue.withValues(
-                                  alpha: 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  AppTheme.radiusInput,
-                                ),
-                                border: Border.all(
-                                  color: AppColors.primaryBlue,
-                                ),
-                              ),
-                              child: DropdownButton<String>(
-                                value:
-                                    currentBuilding ??
-                                    project.buildingLabels!.first,
-                                underline: SizedBox.shrink(),
-                                isDense: true,
-                                items: project.buildingLabels!.map((label) {
-                                  return DropdownMenuItem(
-                                    value: label,
-                                    child: Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primaryBlue,
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                                onChanged: (value) {
-                                  if (value != null &&
-                                      onBuildingChanged != null) {
-                                    onBuildingChanged!(value);
-                                  }
-                                },
-                              ),
-                            ),
-                            if (onMoveToNextBuilding != null) ...[
-                              SizedBox(width: AppTheme.spacing8),
-                              OutlinedButton.icon(
-                                onPressed: onMoveToNextBuilding,
-                                icon: Icon(Icons.arrow_forward, size: 16),
-                                label: Text('Move to Next Building'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.primaryBlue,
-                                  side: BorderSide(
+                            border: Border.all(color: AppColors.primaryBlue),
+                          ),
+                          child: DropdownButton<String>(
+                            value:
+                                currentBuilding ??
+                                project.buildingLabels!.first,
+                            underline: SizedBox.shrink(),
+                            isDense: true,
+                            items: project.buildingLabels!.map((label) {
+                              return DropdownMenuItem(
+                                value: label,
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
                                     color: AppColors.primaryBlue,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ],
-                        ),
-                    ],
-                  ),
-                if (!compactLayout ||
-                    (project?.buildingLabels?.isNotEmpty ?? false))
-                  SizedBox(height: AppTheme.spacing16),
-                // Rows
-                ...unsavedRows.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final row = entry.value;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: AppTheme.spacing12),
-                    child: SteelTableRow(
-                      key: ValueKey(row.id),
-                      row: row,
-                      index: index,
-                      projectKey: projectKey,
-                      onUpdate: (updatedRow) => onUpdateRow(index, updatedRow),
-                      onDelete: () => onDeleteRow(index),
-                      onCopyRowDown: () => onCopyRowDown(index),
-                      onCycleBuildingUp: () => onCycleBuildingUp(index),
-                      onSaveAllRows: onSaveAllRows,
-                      onFocusNextRow: index < unsavedRows.length - 1
-                          ? null
-                          : () {
-                              // Focus will happen after the new row is added
-                              // We'll trigger this after the row is in the list
+                              );
+                            }).toList(),
+                            onChanged: (value) {
+                              if (value != null && onBuildingChanged != null) {
+                                onBuildingChanged!(value);
+                              }
                             },
-                      projectRates: projectRates,
-                    ),
-                  );
-                }),
-                SizedBox(height: AppTheme.spacing16),
-                // Action buttons
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: onAddRow,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Row'),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: AppColors.primaryBlue),
-                        foregroundColor: AppColors.primaryBlue,
-                      ),
-                    ),
-                    SizedBox(width: AppTheme.spacing12),
-                    ElevatedButton.icon(
-                      onPressed: _hasValidRows()
-                          ? () => _onSaveEntry(context, ref)
-                          : null,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Save Entry'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: AppColors.textSecondary
-                            .withValues(alpha: 0.3),
-                        disabledForegroundColor: Colors.white.withValues(
-                          alpha: 0.5,
+                          ),
                         ),
-                      ),
+                        if (onMoveToNextBuilding != null) ...[
+                          SizedBox(width: AppTheme.spacing8),
+                          OutlinedButton.icon(
+                            onPressed: onMoveToNextBuilding,
+                            icon: Icon(Icons.arrow_forward, size: 16),
+                            label: Text('Move to Next Building'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primaryBlue,
+                              side: BorderSide(color: AppColors.primaryBlue),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                ],
+              ),
+            if (!compactLayout ||
+                (project?.buildingLabels?.isNotEmpty ?? false))
+              SizedBox(height: AppTheme.spacing16),
+            // Rows
+            ...unsavedRows.asMap().entries.map((entry) {
+              final index = entry.key;
+              final row = entry.value;
+              return Padding(
+                padding: EdgeInsets.only(bottom: AppTheme.spacing12),
+                child: SteelTableRow(
+                  key: ValueKey(row.id),
+                  row: row,
+                  index: index,
+                  projectKey: projectKey,
+                  onUpdate: (updatedRow) => onUpdateRow(index, updatedRow),
+                  onDelete: () => onDeleteRow(index),
+                  onCopyRowDown: () => onCopyRowDown(index),
+                  onCycleBuildingUp: () => onCycleBuildingUp(index),
+                  onSaveAllRows: onSaveAllRows,
+                  onFocusNextRow: index < unsavedRows.length - 1
+                      ? null
+                      : () {
+                          // Focus will happen after the new row is added
+                          // We'll trigger this after the row is in the list
+                        },
+                  projectRates: projectRates,
+                ),
+              );
+            }),
+            SizedBox(height: AppTheme.spacing16),
+            // Action buttons
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onAddRow,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Row'),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: AppColors.primaryBlue),
+                    foregroundColor: AppColors.primaryBlue,
+                  ),
+                ),
+                SizedBox(width: AppTheme.spacing12),
+                ElevatedButton.icon(
+                  onPressed: _hasValidRows()
+                      ? () => _onSaveEntry(context, ref)
+                      : null,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save Entry'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryBlue,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.textSecondary.withValues(
+                      alpha: 0.3,
+                    ),
+                    disabledForegroundColor: Colors.white.withValues(
+                      alpha: 0.5,
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-        );
-      },
-      loading: () => const Card(child: CircularProgressIndicator()),
-      error: (e, st) => Card(child: Text('Error loading project: $e')),
+          ],
+        ),
+      ),
     );
   }
 }

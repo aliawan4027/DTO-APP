@@ -71,15 +71,35 @@ class ExtraCostCalculatorWidget extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            for (final category in ExtraCostCatalog.categories) ...[
-              _buildCategoryTable(
-                context,
-                category,
-                rowsByCategory[category] ?? const [],
-                isDark,
-              ),
-              const SizedBox(height: 14),
-            ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 1200
+                    ? 3
+                    : constraints.maxWidth >= 760
+                    ? 2
+                    : 1;
+                const gap = 12.0;
+                final categoryWidth =
+                    (constraints.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final category in ExtraCostCatalog.categories)
+                      SizedBox(
+                        width: categoryWidth,
+                        child: _buildCategoryCards(
+                          context,
+                          category,
+                          rowsByCategory[category] ?? const [],
+                          isDark,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -102,7 +122,7 @@ class ExtraCostCalculatorWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryTable(
+  Widget _buildCategoryCards(
     BuildContext context,
     String category,
     List<(int, ExtraCostRow)> rows,
@@ -152,194 +172,221 @@ class ExtraCostCalculatorWidget extends StatelessWidget {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStatePropertyAll(
-                isDark ? const Color(0xFF253348) : color.withValues(alpha: .07),
-              ),
-              dataRowMinHeight: 48,
-              dataRowMaxHeight: 58,
-              columnSpacing: 18,
-              columns: const [
-                DataColumn(label: Text('Serial')),
-                DataColumn(label: Text('Item')),
-                DataColumn(label: Text('UOM')),
-                DataColumn(label: Text('Qty')),
-                DataColumn(label: Text('Rate')),
-                DataColumn(label: Text('Mark Up 8%')),
-                DataColumn(label: Text('Net Rate Incl Mark Up')),
-                DataColumn(label: Text('Cost')),
-              ],
-              rows: [
-                ...rows.map((entry) {
-                  final index = entry.$1;
-                  final row = entry.$2;
-                  final calculated = ExtraCostCalculator.calculate(
-                    inputs: row.inputs,
-                  );
-                  final serial = row.inputs[ExtraCostRow.serial] ?? '';
-                  final name = row.inputs[ExtraCostRow.itemName] ?? '';
-                  final uom = row.inputs[ExtraCostRow.uom] ?? '';
-                  final rate = calculated.rate ?? 0;
-                  final isCustom =
-                      (row.inputs[ExtraCostRow.catalogItemId] ?? '').startsWith(
-                        'custom-',
-                      );
-                  Widget editText(
-                    String key,
-                    String value, {
-                    double width = 150,
-                    TextInputType keyboardType = TextInputType.text,
-                    List<TextInputFormatter>? inputFormatters,
-                  }) => SizedBox(
-                    width: width,
-                    child: TextFormField(
-                      key: ValueKey('$key-${row.id}'),
-                      initialValue: value,
-                      keyboardType: keyboardType,
-                      inputFormatters: inputFormatters,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 740
+                    ? 3
+                    : constraints.maxWidth >= 440
+                    ? 2
+                    : 1;
+                const gap = 10.0;
+                final cardWidth =
+                    (constraints.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final entry in rows)
+                      SizedBox(
+                        width: cardWidth,
+                        child: _buildItemCard(
+                          context,
+                          entry.$1,
+                          entry.$2,
+                          color,
+                          isDark,
                         ),
                       ),
-                      onChanged: (value) {
-                        final updatedInputs = Map<String, String>.from(
-                          row.inputs,
-                        )..[key] = value;
-                        onUpdateRow(index, updatedInputs);
-                      },
-                    ),
-                  );
-                  return DataRow(
-                    cells: [
-                      DataCell(Text(serial)),
-                      DataCell(
-                        isCustom
-                            ? editText(ExtraCostRow.itemName, name, width: 300)
-                            : SizedBox(width: 350, child: Text(name)),
-                      ),
-                      DataCell(
-                        isCustom
-                            ? editText(ExtraCostRow.uom, uom, width: 90)
-                            : Text(uom),
-                      ),
-                      DataCell(
-                        SizedBox(
-                          width: 90,
-                          child: TextFormField(
-                            key: ValueKey('qty-${row.id}'),
-                            initialValue:
-                                row.inputs[ExtraCostRow.quantity] ?? '',
-                            textAlign: TextAlign.right,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
-                              ),
-                            ],
-                            decoration: const InputDecoration(
-                              hintText: '0',
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                            ),
-                            onChanged: (value) => onUpdateRow(index, {
-                              ...row.inputs,
-                              ExtraCostRow.quantity: value,
-                            }),
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        isCustom
-                            ? editText(
-                                ExtraCostRow.rate,
-                                row.inputs[ExtraCostRow.rate] ?? '0',
-                                width: 110,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9.]'),
-                                  ),
-                                ],
-                              )
-                            : Text(_money(rate)),
-                      ),
-                      DataCell(
-                        Text(
-                          '${(((calculated.markupMultiplier ?? ExtraCostCatalogItem.markupMultiplier) - 1) * 100).toStringAsFixed(0)}%',
-                        ),
-                      ),
-                      DataCell(Text(_money(calculated.netRate ?? 0))),
-                      DataCell(
-                        Text(
-                          _money(calculated.totalCost ?? 0),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: color,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
-                DataRow(
-                  color: WidgetStatePropertyAll(
-                    isDark
-                        ? const Color(0xFF1D2938)
-                        : color.withValues(alpha: .06),
-                  ),
-                  cells: [
-                    const DataCell(Text('')),
-                    const DataCell(
-                      Text(
-                        'CATEGORY TOTAL',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const DataCell(Text('')),
-                    const DataCell(Text('')),
-                    const DataCell(Text('')),
-                    const DataCell(Text('')),
-                    const DataCell(Text('')),
-                    DataCell(
-                      Text(
-                        _money(
-                          rows.fold<double>(0, (sum, entry) {
-                            return sum +
-                                (ExtraCostCalculator.calculate(
-                                      inputs: entry.$2.inputs,
-                                    ).totalCost ??
-                                    0);
-                          }),
-                        ),
-                        style: TextStyle(
-                          color: color,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
                   ],
-                ),
-              ],
+                );
+              },
+            ),
+          ),
+          Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            color: isDark
+                ? const Color(0xFF1D2938)
+                : color.withValues(alpha: .06),
+            child: Text(
+              'Category total  ${_money(_categoryTotal(rows))}',
+              style: TextStyle(color: color, fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildItemCard(
+    BuildContext context,
+    int index,
+    ExtraCostRow row,
+    Color color,
+    bool isDark,
+  ) {
+    final calculated = ExtraCostCalculator.calculate(inputs: row.inputs);
+    final serial = row.inputs[ExtraCostRow.serial] ?? '';
+    final name = row.inputs[ExtraCostRow.itemName] ?? '';
+    final uom = row.inputs[ExtraCostRow.uom] ?? '';
+    final isCustom = (row.inputs[ExtraCostRow.catalogItemId] ?? '').startsWith(
+      'custom-',
+    );
+    final inputFill = isDark ? const Color(0xFF172131) : Colors.white;
+
+    void update(String key, String value) {
+      onUpdateRow(index, {...row.inputs, key: value});
+    }
+
+    Widget editField(
+      String field,
+      String value, {
+      String? label,
+      bool numeric = false,
+      TextAlign textAlign = TextAlign.start,
+    }) {
+      return TextFormField(
+        key: ValueKey('$field-${row.id}'),
+        initialValue: value,
+        textAlign: textAlign,
+        keyboardType: numeric
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        inputFormatters: numeric
+            ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
+            : null,
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          filled: true,
+          fillColor: inputFill,
+          border: const OutlineInputBorder(),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 9,
+            vertical: 9,
+          ),
+        ),
+        onChanged: (value) => update(field, value),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1A2332) : Colors.white,
+        border: Border.all(color: color.withValues(alpha: .2)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                serial,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                uom,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (isCustom)
+            editField(ExtraCostRow.itemName, name, label: 'Item name')
+          else
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          if (isCustom) ...[
+            const SizedBox(height: 7),
+            editField(ExtraCostRow.uom, uom, label: 'Unit'),
+          ],
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: editField(
+                  ExtraCostRow.quantity,
+                  row.inputs[ExtraCostRow.quantity] ?? '',
+                  label: 'Qty',
+                  numeric: true,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: isCustom
+                    ? editField(
+                        ExtraCostRow.rate,
+                        row.inputs[ExtraCostRow.rate] ?? '0',
+                        label: 'Rate',
+                        numeric: true,
+                        textAlign: TextAlign.right,
+                      )
+                    : InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Rate',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 9,
+                          ),
+                        ),
+                        child: Text(
+                          _money(calculated.rate ?? 0),
+                          textAlign: TextAlign.right,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: 5,
+            children: [
+              Text(
+                'Markup ${(((calculated.markupMultiplier ?? ExtraCostCatalogItem.markupMultiplier) - 1) * 100).toStringAsFixed(0)}%',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                'Net ${_money(calculated.netRate ?? 0)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                'Cost ${_money(calculated.totalCost ?? 0)}',
+                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  double _categoryTotal(List<(int, ExtraCostRow)> rows) {
+    return rows.fold<double>(0, (sum, entry) {
+      return sum +
+          (ExtraCostCalculator.calculate(inputs: entry.$2.inputs).totalCost ??
+              0);
+    });
   }
 
   String _money(double value) =>

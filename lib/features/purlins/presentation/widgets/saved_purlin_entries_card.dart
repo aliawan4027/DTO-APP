@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -14,11 +15,13 @@ import '../../../../domain/purlin/purlin_calculator.dart';
 class SavedPurlinEntriesCard extends ConsumerWidget {
   final String projectKey;
   final double installRate;
+  final double purlinFactor;
 
   const SavedPurlinEntriesCard({
     super.key,
     required this.projectKey,
     this.installRate = 10,
+    this.purlinFactor = 1.10,
   });
 
   @override
@@ -43,7 +46,9 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
             ),
             SizedBox(height: AppTheme.spacing16),
             rowsAsync.when(
+              skipLoadingOnReload: true,
               data: (rows) => sectionsAsync.when(
+                skipLoadingOnReload: true,
                 data: (sections) {
                   if (rows.isEmpty) {
                     return Center(
@@ -205,6 +210,42 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
     List<PurlinSection> sections,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    const columnLabels = [
+      'Sr#',
+      'Drg',
+      'Rev',
+      'Section',
+      'KG/M',
+      'Qty',
+      'Spacing',
+      'Span',
+      'Length',
+      'Total LM',
+      r'$/M',
+      'Wt. (Kgs)',
+      'Supply',
+      'Install',
+      'Total',
+      'Actions',
+    ];
+    const baseColumnWidths = <double>[
+      50,
+      78,
+      63,
+      98,
+      78,
+      63,
+      88,
+      88,
+      88,
+      98,
+      78,
+      98,
+      98,
+      88,
+      98,
+      93,
+    ];
 
     // Accumulate totals for ALL columns
     double tKgM = 0, tQty = 0, tSpacing = 0, tSpan = 0, tLength = 0;
@@ -220,7 +261,10 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
       final c = PurlinCalculator.calculateFromPurlinSection(
         inputs: row.inputs,
         section: section,
-        projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
+        projectSettings: {
+          'purlinFactor': purlinFactor,
+          'installRate': installRate,
+        },
       );
       if (c.kgPerM is num) tKgM += (c.kgPerM as num).toDouble();
       if (c.qty != null) tQty += c.qty!.toDouble();
@@ -277,55 +321,73 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
         border: Border.all(color: Colors.black, width: 2),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowHeight: 42,
-          dataRowMinHeight: 32,
-          dataRowMaxHeight: 32,
-          horizontalMargin: 8,
-          columnSpacing: 10,
-          headingRowColor: WidgetStateProperty.all(const Color(0xFF1e3a8a)),
-          border: TableBorder(
-            horizontalInside: BorderSide(
-              color: isDark ? const Color(0xFF33404c) : const Color(0xFFbfdbfe),
-              width: 1,
-            ),
-          ),
-          columns: [
-            _buildColumn('Sr#', 50),
-            _buildColumn('Drg', 78),
-            _buildColumn('Rev', 63),
-            _buildColumn('Section', 98),
-            _buildColumn('KG/M', 78),
-            _buildColumn('Qty', 63),
-            _buildColumn('Spacing', 88),
-            _buildColumn('Span', 88),
-            _buildColumn('Length', 88),
-            _buildColumn('Total LM', 98),
-            _buildColumn(r'$/M', 78),
-            _buildColumn('Wt. (Kgs)', 98),
-            _buildColumn('Supply', 98),
-            _buildColumn('Install', 88),
-            _buildColumn('Total', 98),
-            _buildColumn('Actions', 93),
-          ],
-          rows: [
-            ...rows.asMap().entries.map(
-              (entry) => _buildDataRow(
-                context,
-                ref,
-                entry.value,
-                entry.key,
-                sections,
-                isDark,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columnWidths = _fitColumnWidths(
+            constraints.maxWidth,
+            baseColumnWidths,
+          );
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowHeight: 42,
+              dataRowMinHeight: 32,
+              dataRowMaxHeight: 32,
+              horizontalMargin: 8,
+              columnSpacing: 10,
+              headingRowColor: WidgetStateProperty.all(const Color(0xFF1e3a8a)),
+              border: TableBorder(
+                horizontalInside: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF33404c)
+                      : const Color(0xFFbfdbfe),
+                  width: 1,
+                ),
               ),
+              columns: [
+                for (var index = 0; index < columnLabels.length; index++)
+                  _buildColumn(columnLabels[index], columnWidths[index]),
+              ],
+              rows: [
+                ...rows.asMap().entries.map(
+                  (entry) => _buildDataRow(
+                    context,
+                    ref,
+                    entry.value,
+                    entry.key,
+                    sections,
+                    isDark,
+                    columnWidths,
+                  ),
+                ),
+                totalRow,
+              ],
             ),
-            totalRow,
-          ],
-        ),
+          );
+        },
       ),
     );
+  }
+
+  List<double> _fitColumnWidths(
+    double availableWidth,
+    List<double> baseWidths,
+  ) {
+    final baseTotal = baseWidths.fold<double>(
+      0,
+      (total, width) => total + width,
+    );
+    const tableSpacing = 10.0;
+    const tableMargins = 16.0;
+    final extraWidth = availableWidth.isFinite
+        ? availableWidth -
+              baseTotal -
+              tableSpacing * (baseWidths.length - 1) -
+              tableMargins
+        : 0.0;
+    if (extraWidth <= 0) return baseWidths;
+    final widthPerColumn = extraWidth / baseWidths.length;
+    return baseWidths.map((width) => width + widthPerColumn).toList();
   }
 
   DataCell _totalCell(String text, TextStyle style) {
@@ -370,6 +432,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
     int index,
     List<PurlinSection> sections,
     bool isDark,
+    List<double> columnWidths,
   ) {
     // Get section
     final sectionName = row.inputs[PurlinRow.section] ?? '';
@@ -382,7 +445,10 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
     final calculated = PurlinCalculator.calculateFromPurlinSection(
       inputs: row.inputs,
       section: section,
-      projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
+      projectSettings: {
+        'purlinFactor': purlinFactor,
+        'installRate': installRate,
+      },
     );
 
     final cellStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
@@ -394,47 +460,67 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
             : (isDark ? const Color(0xFF1e293b) : Colors.white),
       ),
       cells: [
-        _buildCell((index + 1).toString(), 48, cellStyle),
-        _buildCell(row.inputs[PurlinRow.drg] ?? '', 75, cellStyle),
-        _buildCell(row.inputs[PurlinRow.rev] ?? '', 60, cellStyle),
-        _buildCell(sectionName, 95, cellStyle),
-        _buildCell(calculated.kgPerM?.toStringAsFixed(2) ?? '—', 75, cellStyle),
-        _buildCell(calculated.qty?.toString() ?? '—', 60, cellStyle),
-        _buildCell(row.inputs[PurlinRow.spacing] ?? '', 85, cellStyle),
-        _buildCell(row.inputs[PurlinRow.span] ?? '', 85, cellStyle),
-        _buildCell(row.inputs[PurlinRow.length] ?? '', 85, cellStyle),
+        _buildCell((index + 1).toString(), columnWidths[0], cellStyle),
+        _buildCell(row.inputs[PurlinRow.drg] ?? '', columnWidths[1], cellStyle),
+        _buildCell(row.inputs[PurlinRow.rev] ?? '', columnWidths[2], cellStyle),
+        _buildCell(sectionName, columnWidths[3], cellStyle),
+        _buildCell(
+          calculated.kgPerM?.toStringAsFixed(2) ?? '—',
+          columnWidths[4],
+          cellStyle,
+        ),
+        _buildCell(
+          calculated.qty?.toString() ?? '—',
+          columnWidths[5],
+          cellStyle,
+        ),
+        _buildCell(
+          row.inputs[PurlinRow.spacing] ?? '',
+          columnWidths[6],
+          cellStyle,
+        ),
+        _buildCell(
+          row.inputs[PurlinRow.span] ?? '',
+          columnWidths[7],
+          cellStyle,
+        ),
+        _buildCell(
+          row.inputs[PurlinRow.length] ?? '',
+          columnWidths[8],
+          cellStyle,
+        ),
         _buildCell(
           calculated.totalLM?.toStringAsFixed(3) ?? '—',
-          95,
+          columnWidths[9],
           cellStyle,
         ),
         _buildCell(
           calculated.dollarPerM?.toStringAsFixed(2) ?? '—',
-          75,
+          columnWidths[10],
           cellStyle,
         ),
         _buildCell(
           calculated.weightKg?.toStringAsFixed(1) ?? '—',
-          95,
+          columnWidths[11],
           cellStyle,
         ),
         _buildCell(
           calculated.supplyCost != null
               ? '\$${calculated.supplyCost!.toStringAsFixed(0)}'
               : '—',
-          95,
+          columnWidths[12],
           cellStyle,
         ),
         _buildCell(
           calculated.installRate?.toStringAsFixed(2) ?? '—',
-          85,
+          columnWidths[13],
           cellStyle,
         ),
         _buildCell(
           calculated.totalCost != null
               ? '\$${calculated.totalCost!.toStringAsFixed(0)}'
               : '—',
-          95,
+          columnWidths[14],
           cellStyle.copyWith(
             color: AppColors.primaryBlue,
             fontWeight: FontWeight.w700,
@@ -442,7 +528,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
         ),
         DataCell(
           SizedBox(
-            width: 90,
+            width: columnWidths[15],
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -474,7 +560,7 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
 
   DataCell _buildCell(String value, double width, TextStyle style) {
     return DataCell(
-      Tooltip(
+      SafeTooltip(
         message: value,
         waitDuration: const Duration(milliseconds: 500),
         child: SizedBox(
@@ -716,7 +802,10 @@ class SavedPurlinEntriesCard extends ConsumerWidget {
       final c = PurlinCalculator.calculateFromPurlinSection(
         inputs: row.inputs,
         section: section,
-        projectSettings: {'purlinFactor': 1.10, 'installRate': installRate},
+        projectSettings: {
+          'purlinFactor': purlinFactor,
+          'installRate': installRate,
+        },
       );
       if (c.kgPerM is num) gtKgM += (c.kgPerM as num).toDouble();
       if (c.qty != null) gtQty += c.qty!.toDouble();

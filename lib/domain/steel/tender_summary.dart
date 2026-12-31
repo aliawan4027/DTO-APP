@@ -3,7 +3,6 @@ import '../additional_item/additional_item_row.dart';
 import '../extra_cost/extra_cost_calculator.dart';
 import '../extra_cost/extra_cost_row.dart';
 import 'calculated_row.dart';
-import 'steel_rates.dart';
 
 class TenderLine {
   final String code;
@@ -34,7 +33,22 @@ class TenderSection {
   double get total => subtotal + margin;
 }
 
+class SteelGroupSummary {
+  final String label;
+  final double tons;
+  final double cost;
+
+  const SteelGroupSummary({
+    required this.label,
+    required this.tons,
+    required this.cost,
+  });
+}
+
 class TenderSummary {
+  static const _wastePercent = 5.0;
+  static const _touchupPercent = 5.0;
+  static const _loadSizeTons = 8.0;
   static const offshoreFabricationKey = 'offshore.fabricationRate';
   static const offshoreInstallationKey = 'offshore.installationRate';
   final List<TenderSection> sections;
@@ -43,6 +57,7 @@ class TenderSummary {
   final List<double?> offshoreSectionTotals;
   final double? offshoreFabricationRate;
   final double? offshoreInstallationRate;
+  final List<SteelGroupSummary> steelGroupSummaries;
   const TenderSummary(
     this.sections,
     this.steelTons,
@@ -50,6 +65,7 @@ class TenderSummary {
     this.offshoreSectionTotals = const [],
     this.offshoreFabricationRate,
     this.offshoreInstallationRate,
+    this.steelGroupSummaries = const [],
   });
   double get total => sections.fold(0, (sum, section) => sum + section.total);
   bool get hasIncompleteOffshoreRates =>
@@ -72,19 +88,21 @@ class TenderSummary {
 
   static TenderSummary build({
     required List<CalculatedRow> steel,
+    required List<String> steelGroups,
     required double purlinLM,
     required double purlinTons,
     required double purlinSupply,
     required double purlinInstall,
     required List<AdditionalItemRow> additional,
     required List<ExtraCostRow> extra,
-    required SteelRates rates,
-    required Map<String, double> matrix,
     required Map<String, double> inputs,
-    double offshoreInstallationRate = 0,
+    double groutQuantity = 0,
+    double chemsetQuantity = 0,
+    double turnbuckleQuantity = 0,
   }) {
     final quantities = <String, double>{};
     final costs = <String, double>{};
+    final groupTons = <String, double>{};
     double number(dynamic value) => value is num ? value.toDouble() : 0;
     void add(String code, double qty, double cost) {
       quantities.update(code, (v) => v + qty, ifAbsent: () => qty);
@@ -93,33 +111,45 @@ class TenderSummary {
 
     double tons = 0;
     double coating = 0;
-    for (final row in steel) {
+    double fabricationHours = 0;
+    double fabricationCost = 0;
+    for (final (index, row) in steel.indexed) {
       final mass = number(row.massIncW);
       tons += mass;
+      final groupLabel = index < steelGroups.length
+          ? steelGroups[index].trim()
+          : '';
+      if (groupLabel.isNotEmpty) {
+        groupTons.update(
+          groupLabel,
+          (value) => value + mass,
+          ifAbsent: () => mass,
+        );
+      }
       final type = row.matType.toUpperCase();
-      final group =
-          type.contains('RHS') ||
-              type.contains('PIPE') ||
-              type.contains('SHS') ||
-              type.contains('CHS')
-          ? '2.02'
-          : type == 'WB' || type == 'WC'
-          ? '2.03'
-          : '2.01';
+      final group = switch (type) {
+        'BHP' || 'PL' => '2.01',
+        'RHS&PIPE' => '2.02',
+        'WB' || 'WC' => '2.03',
+        _ => null,
+      };
       final material = number(row.materialCostTotal);
-      add(group, mass, material);
-      add(
-        group == '2.01'
-            ? '2.15'
-            : group == '2.03'
-            ? '2.16'
-            : '2.17',
-        mass * rates.waste / 100,
-        material * rates.waste / 100,
-      );
+      if (group != null) {
+        add(group, mass, material);
+        add(
+          group == '2.01'
+              ? '2.15'
+              : group == '2.03'
+              ? '2.16'
+              : '2.17',
+          mass * _wastePercent / 100,
+          material * _wastePercent / 100,
+        );
+      }
       add('1.01', mass, number(row.indirectCosts));
       add('2.04', mass, number(row.boltsCost));
-      add('2.05', number(row.totalHours), number(row.fabricationCost));
+      fabricationHours += number(row.totalHours);
+      fabricationCost += number(row.fabricationCost);
       add('2.06', mass, number(row.processingCost));
       add('2.07', number(row.rollingCost) > 0 ? 1 : 0, number(row.rollingCost));
       for (final entry in {
@@ -132,13 +162,23 @@ class TenderSummary {
         coating += entry.value;
       }
     }
-    final handlingQuantity = tons <= 0
+    final roundedFabricationHours = fabricationHours.roundToDouble();
+    add('2.05', roundedFabricationHours, fabricationCost);
+    final hourlyFabricationRate = roundedFabricationHours == 0
         ? 0.0
-        : rates.handlingPerTonne
-        ? tons
-        : 1.0;
-    add('2.18', handlingQuantity, handlingQuantity * rates.handling);
-    add('2.26', coating, coating * rates.touchup / 100);
+        : fabricationCost / roundedFabricationHours;
+    add('2.18', tons, tons * hourlyFabricationRate);
+    final coatedTons = [
+      '2.08',
+      '2.09',
+      '2.10',
+      '2.11',
+    ].fold<double>(0, (sum, code) => sum + (quantities[code] ?? 0));
+    add(
+      '2.26',
+      coatedTons * _touchupPercent / 100,
+      coating * _touchupPercent / 100,
+    );
     add('4.01', purlinLM, purlinSupply);
     add('4.02', purlinLM, purlinInstall);
 
@@ -291,6 +331,7 @@ class TenderSummary {
       );
     }
 
+    final steelLoads = tons > 0 ? (tons / _loadSizeTons).ceilToDouble() : 0.0;
     TenderLine auto(String code, String name, String unit) {
       final entered = manual[code];
       if (entered != null) {
@@ -311,7 +352,7 @@ class TenderSummary {
         unit,
         qty,
         code == '2.26'
-            ? rates.touchup / 100
+            ? _touchupPercent / 100
             : qty == 0
             ? 0
             : cost / qty,
@@ -325,18 +366,25 @@ class TenderSummary {
       String unit, {
       double qty = 0,
       double rate = 0,
+      double? formulaQuantity,
     }) {
       final existing = manual[code];
-      final baseQty = existing?[0] ?? qty;
+      final baseQty = formulaQuantity ?? existing?[0] ?? qty;
       final baseRate = existing == null
           ? rate
-          : baseQty == 0
+          : existing[0] == 0
           ? existing[2]
-          : existing[1] / baseQty;
+          : existing[1] / existing[0];
       final q = inputs['$code.qty'] ?? baseQty;
       final r = inputs['$code.rate'] ?? baseRate;
       return TenderLine(code, name, unit, q, r, q * r, editable: true);
     }
+
+    double scopeQuantity(String code, double fallback) =>
+        inputs['$code.qty'] ??
+        (code == '5.01' || code == '5.05'
+            ? fallback
+            : manual[code]?[0] ?? quantities[code] ?? fallback);
 
     TenderSection section(
       String id,
@@ -366,44 +414,53 @@ class TenderSummary {
       auto('2.09', 'Zinc epoxy - 2 coats', 'Ton'),
       auto('2.10', 'Paint - 3 coats', 'Ton'),
       auto('2.11', 'Hot dip galvanising', 'Ton'),
-      edit('2.12', 'Transport - normal load', 'Loads', rate: rates.delivery),
+      edit(
+        '2.12',
+        'Transport - normal load',
+        'Loads',
+        formulaQuantity: steelLoads,
+        rate: 1500,
+      ),
       edit(
         '2.13',
         'Transport - to painter / galvanising',
         'Loads',
-        rate: rates.painterTransport,
+        formulaQuantity: steelLoads,
+        rate: 600,
       ),
       edit('2.14', 'Transport - wide load', 'Loads'),
       auto('2.15', 'Waste for BHP solid sections', 'Ton'),
       auto('2.16', 'Waste for WB & WC', 'Ton'),
       auto('2.17', 'Waste for RHS & pipe', 'Ton'),
-      auto('2.18', 'Handling', rates.handlingPerTonne ? 'Ton' : 'Each'),
+      auto('2.18', 'Handling', 'Ton'),
       edit('2.19', 'Bending / pressing', 'Hrs'),
       edit('2.20', 'Machining', 'Hrs'),
       edit(
         '2.21',
         'Precambering / rolling (if not in Step 1)',
         'Ton',
+        formulaQuantity: tons,
         rate: 2000,
       ),
       edit(
         '2.22',
         'Welding test',
         'Visits',
-        qty: tons > 0 ? rates.weldingVisits : 0,
-        rate: rates.weldingTest,
+        formulaQuantity: tons > 0 ? 2 : 0,
+        rate: 1250,
       ),
       edit('2.23', 'Welding test - site welds', 'Visits'),
       edit('2.24', 'Galvanising - QA certificate', 'Each'),
       edit('2.25', 'Double dipping surcharge (if not in Step 1)', 'Ton'),
       auto('2.26', 'Touch up (% of coating cost)', 'AUD'),
-    ], matrix['overallProfitMargins'] ?? 0);
+    ], 20);
     final site = section('3', 'Site Installation', [
       edit(
         '3.01',
         'Steel erection & installation',
         'Ton',
-        rate: matrix['installationCost'] ?? 0,
+        formulaQuantity: tons,
+        rate: 2000,
       ),
       for (final item in const {
         '3.02': 'Lump sum',
@@ -453,14 +510,51 @@ class TenderSummary {
                 '3.24': 'Hrs',
               }[item.key] ??
               'Each',
+          formulaQuantity: switch (item.key) {
+            '3.02' => 1,
+            '3.07' => groutQuantity,
+            '3.09' => scopeQuantity('5.03', 0),
+            '3.10' => scopeQuantity('5.04', 0),
+            // Preserve the source workbook links: anchor pull testing uses
+            // the quantity from row 5.02 until that workbook issue is changed.
+            '3.20' => scopeQuantity('5.01', chemsetQuantity),
+            '3.21' => scopeQuantity('5.02', 0),
+            _ => null,
+          },
+          rate:
+              const {
+                '3.03': 2500.0,
+                '3.04': 2500.0,
+                '3.05': 2500.0,
+                '3.06': 2000.0,
+                '3.07': 25.0,
+                '3.08': 30.0,
+                '3.09': 120.0,
+                '3.10': 165.0,
+                '3.11': 1500.0,
+                '3.12': 800.0,
+                '3.13': 2500.0,
+                '3.14': 2900.0,
+                '3.15': 3200.0,
+                '3.16': 4600.0,
+                '3.17': 6500.0,
+                '3.18': 18800.0,
+                '3.19': 140.0,
+                '3.20': 22.0,
+                '3.21': 36.0,
+                '3.22': 70.0,
+                '3.23': 50.0,
+                '3.24': 120.0,
+              }[item.key] ??
+              0,
         ),
-    ], matrix['installationMargins'] ?? 0);
+    ], 20);
     final cold = section('4', 'Cold Rolled Steel Supply', [
       auto('4.01', 'Purlins, girts, bridging - supply', 'LM'),
       auto('4.02', 'Purlins, girts, bridging - installation', 'LM'),
       edit('4.03', 'Box span or fascia trim sections', 'LM'),
       edit('4.04', 'Custom coil rolled sections', 'LM'),
-    ], matrix['overallProfitMargins'] ?? 0);
+    ], 20);
     final scope = section('5', 'Additional Scope Items', [
       for (final item in const {
         '5.01': 'Chemset anchors',
@@ -485,40 +579,40 @@ class TenderSummary {
                 '5.08': 'LM',
               }[item.key] ??
               'Each',
+          formulaQuantity: switch (item.key) {
+            '5.01' => chemsetQuantity,
+            '5.05' => turnbuckleQuantity,
+            _ => null,
+          },
         ),
     ], 10);
-    final fabricationRate =
-        inputs[offshoreFabricationKey] ??
-        (rates.offshoreFabrication > 0 ? rates.offshoreFabrication : null);
-    final installationRate =
-        inputs[offshoreInstallationKey] ??
-        (offshoreInstallationRate > 0 ? offshoreInstallationRate : null);
-    final offshoreSiteQuantity = site.lines.first.quantity > 0
-        ? site.lines.first.quantity
-        : tons;
+    final offshoreFabricationRate = inputs[offshoreFabricationKey] ?? 0;
+    final allocationRate = tons == 0
+        ? 0.0
+        : (prelim.total.roundToDouble() +
+                  hot.total.roundToDouble() +
+                  site.total.roundToDouble()) /
+              tons;
     return TenderSummary(
       [prelim, hot, site, cold, scope],
       tons,
       purlinTons,
-      offshoreFabricationRate: fabricationRate,
-      offshoreInstallationRate: installationRate,
+      offshoreFabricationRate: offshoreFabricationRate,
+      offshoreInstallationRate: site.lines.first.rate,
+      steelGroupSummaries: [
+        for (final entry in groupTons.entries)
+          SteelGroupSummary(
+            label: entry.key,
+            tons: entry.value,
+            cost: entry.value * allocationRate,
+          ),
+      ],
       offshoreSectionTotals: [
-        prelim.total,
-        if (fabricationRate != null)
-          tons * fabricationRate
-        else if (tons == 0)
-          0
-        else
-          null,
-        if (installationRate != null || offshoreSiteQuantity == 0)
-          (site.subtotal -
-                  site.lines.first.cost +
-                  offshoreSiteQuantity * (installationRate ?? 0)) *
-              (1 + (matrix['installationMargins'] ?? 0) / 100)
-        else
-          null,
-        cold.total,
-        scope.total,
+        prelim.total.roundToDouble(),
+        tons * offshoreFabricationRate,
+        site.total.roundToDouble(),
+        cold.total.roundToDouble(),
+        scope.total.roundToDouble(),
       ],
     );
   }

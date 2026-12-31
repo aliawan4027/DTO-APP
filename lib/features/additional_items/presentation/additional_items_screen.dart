@@ -13,7 +13,6 @@ import '../../../core/providers/activity_log_provider.dart';
 import '../../../data/models/activity_log.dart';
 import '../../../data/models/project.dart';
 import '../../../domain/additional_item/additional_item_row.dart';
-import '../../dashboard/widgets/project_live_summary_card.dart';
 import '../../steel/presentation/widgets/project_selector.dart';
 import 'widgets/additional_item_calculator_widget.dart';
 import 'widgets/saved_additional_item_entries_card.dart';
@@ -214,7 +213,7 @@ class _AdditionalItemsScreenState extends ConsumerState<AdditionalItemsScreen> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final currentUserAsync = ref.watch(currentUserProvider);
+    final currentUserAsync = ref.watch(effectiveCurrentUserProvider);
 
     final userId = currentUserAsync.when(
       data: (user) => user?.id ?? 'unknown',
@@ -395,6 +394,7 @@ class _AdditionalItemsScreenState extends ConsumerState<AdditionalItemsScreen> {
     final projectsAsync = ref.watch(watchProjectsProvider);
 
     return projectsAsync.when(
+      skipLoadingOnReload: true,
       data: (projects) {
         final project = projects.cast<Project?>().firstWhere(
           (p) => p?.projectKey == _selectedProjectKey,
@@ -569,17 +569,6 @@ class _AdditionalItemsScreenState extends ConsumerState<AdditionalItemsScreen> {
                   ],
                 ),
               ),
-              SizedBox(width: 16), // Gap between columns
-              // Right Column: Project Live Summary
-              SizedBox(
-                width: 320,
-                child: ProjectLiveSummaryCard(
-                  projectKey: _selectedProjectKey!,
-                  unsavedSteelRows: const [],
-                  unsavedPurlinRows: const [],
-                  unsavedAdditionalItemRows: _unsavedRows,
-                ),
-              ),
             ],
           ),
         );
@@ -599,6 +588,7 @@ class _AdditionalItemsScreenState extends ConsumerState<AdditionalItemsScreen> {
     final projectsAsync = ref.watch(watchProjectsProvider);
 
     return projectsAsync.when(
+      skipLoadingOnReload: true,
       data: (projects) {
         final project = projects.cast<Project?>().firstWhere(
           (p) => p?.projectKey == _selectedProjectKey,
@@ -612,14 +602,6 @@ class _AdditionalItemsScreenState extends ConsumerState<AdditionalItemsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Project-wide Live Summary (top)
-              ProjectLiveSummaryCard(
-                projectKey: _selectedProjectKey!,
-                unsavedSteelRows: const [],
-                unsavedPurlinRows: const [],
-                unsavedAdditionalItemRows: _unsavedRows,
-              ),
-              SizedBox(height: AppTheme.spacing16),
               // Calculator
               AdditionalItemCalculatorWidget(
                 projectKey: _selectedProjectKey!,

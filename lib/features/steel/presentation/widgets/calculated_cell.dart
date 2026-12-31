@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -92,7 +93,7 @@ class CalculatedCell extends StatelessWidget {
               if (isCheck)
                 Padding(
                   padding: EdgeInsets.only(left: AppTheme.spacing8),
-                  child: Tooltip(
+                  child: SafeTooltip(
                     message: 'Needs: ${hint ?? 'inputs'}',
                     child: Container(
                       width: 9,

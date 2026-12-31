@@ -14,7 +14,6 @@ import '../../../data/models/activity_log.dart';
 import '../../../data/models/project.dart';
 import '../../../domain/extra_cost/extra_cost_row.dart';
 import '../../../domain/extra_cost/extra_cost_catalog.dart';
-import '../../dashboard/widgets/project_live_summary_card.dart';
 import '../../steel/presentation/widgets/project_selector.dart';
 import 'widgets/extra_cost_calculator_widget.dart';
 import 'widgets/saved_extra_cost_entries_card.dart';
@@ -202,7 +201,9 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
             projectKey: _selectedProjectKey!,
             entryId: DateTime.now().millisecondsSinceEpoch.toString(),
             rows: rowsToSave,
-            userUid: ref.read(currentUserProvider).valueOrNull?.id ?? 'unknown',
+            userUid:
+                ref.read(effectiveCurrentUserProvider).valueOrNull?.id ??
+                'unknown',
           );
       ref.invalidate(extraCostRowsProvider(_selectedProjectKey!));
 
@@ -299,7 +300,7 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final currentUserAsync = ref.watch(currentUserProvider);
+    final currentUserAsync = ref.watch(effectiveCurrentUserProvider);
 
     final userId = currentUserAsync.when(
       data: (user) => user?.id ?? 'unknown',
@@ -420,6 +421,7 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
     final projectsAsync = ref.watch(watchProjectsProvider);
 
     return projectsAsync.when(
+      skipLoadingOnReload: true,
       data: (projects) {
         final project = projects.cast<Project?>().firstWhere(
           (p) => p?.projectKey == _selectedProjectKey,
@@ -548,15 +550,6 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
                   ],
                 ),
               ),
-              SizedBox(width: 16), // Gap between columns
-              // Right Column: Project Live Summary
-              SizedBox(
-                width: 320,
-                child: ProjectLiveSummaryCard(
-                  projectKey: _selectedProjectKey!,
-                  unsavedExtraCostRows: _unsavedRows,
-                ),
-              ),
             ],
           ),
         );
@@ -576,6 +569,7 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
     final projectsAsync = ref.watch(watchProjectsProvider);
 
     return projectsAsync.when(
+      skipLoadingOnReload: true,
       data: (projects) {
         final project = projects.cast<Project?>().firstWhere(
           (p) => p?.projectKey == _selectedProjectKey,
@@ -589,12 +583,6 @@ class _ExtraCostsScreenState extends ConsumerState<ExtraCostsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Project-wide Live Summary (top)
-              ProjectLiveSummaryCard(
-                projectKey: _selectedProjectKey!,
-                unsavedExtraCostRows: _unsavedRows,
-              ),
-              SizedBox(height: AppTheme.spacing16),
               // Keep saved entries directly above the entry form.
               SavedExtraCostEntriesCard(projectKey: _selectedProjectKey!),
               SizedBox(height: AppTheme.spacing16),

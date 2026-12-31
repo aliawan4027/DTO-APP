@@ -214,7 +214,7 @@ class _ProjectEditPanelState extends ConsumerState<ProjectEditPanel> {
     setState(() => _saving = true);
     try {
       final repo = ref.read(projectRepositoryProvider);
-      final user = ref.read(currentUserProvider).value;
+      final user = ref.read(effectiveCurrentUserProvider).value;
       final activityLog = ref.read(activityLogControllerProvider.notifier);
 
       // Determine what changed
@@ -371,7 +371,7 @@ class _ProjectEditPanelState extends ConsumerState<ProjectEditPanel> {
     final tint = StatusTint.of(_draft.status);
     final usersAsync = ref.watch(usersListProvider);
     final activeUsers =
-        usersAsync.value?.where((u) => u.isActive).toList() ?? [];
+        usersAsync.value?.where((u) => u.isActive && !u.isAdmin).toList() ?? [];
     final projectKey = _draft.projectKey;
     final summary = projectKey == null
         ? null

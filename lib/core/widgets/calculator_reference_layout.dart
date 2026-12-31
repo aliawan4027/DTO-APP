@@ -3,17 +3,13 @@ import '../theme/app_colors.dart';
 
 /// Shared calculator workspace modeled after the compact tender layout.
 ///
-/// The editor stays above the schedule and variable panels, while the live
-/// summary remains in a dedicated right column on desktop layouts.
+/// The member schedule uses the full content width below the editor.
 class CalculatorReferenceLayout extends StatelessWidget {
   final String quoteNumber;
   final Widget projectPicker;
   final Widget? headerActions;
   final Widget editor;
   final Widget memberSchedule;
-  final Widget itemVariables;
-  final Widget projectVariables;
-  final Widget liveSummary;
 
   const CalculatorReferenceLayout({
     super.key,
@@ -22,9 +18,6 @@ class CalculatorReferenceLayout extends StatelessWidget {
     this.headerActions,
     required this.editor,
     required this.memberSchedule,
-    required this.itemVariables,
-    required this.projectVariables,
-    required this.liveSummary,
   });
 
   @override
@@ -55,45 +48,18 @@ class CalculatorReferenceLayout extends StatelessWidget {
   ) {
     return SizedBox(
       height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(padding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildProjectHeader(context, width - 312),
-                  const SizedBox(height: 10),
-                  CalculatorReferencePanel(
-                    title: 'ADD / EDIT MEMBER',
-                    child: editor,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildDetailColumns(),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 276,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: padding,
-                right: padding,
-                bottom: padding,
-              ),
-              child: liveSummary,
-            ),
-          ),
-        ],
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(padding),
+        child: _buildWorkspace(context, width),
       ),
     );
   }
 
   Widget _buildStacked(BuildContext context, double width) {
+    return _buildWorkspace(context, width);
+  }
+
+  Widget _buildWorkspace(BuildContext context, double width) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,56 +67,9 @@ class CalculatorReferenceLayout extends StatelessWidget {
         const SizedBox(height: 10),
         CalculatorReferencePanel(title: 'ADD / EDIT MEMBER', child: editor),
         const SizedBox(height: 10),
-        if (width >= 760)
-          _buildDetailColumns()
-        else ...[
-          CalculatorReferencePanel(
-            title: 'MEMBER SCHEDULE',
-            child: memberSchedule,
-          ),
-          const SizedBox(height: 10),
-          CalculatorReferencePanel(
-            title: 'COST MATRIX RESULTS',
-            child: itemVariables,
-          ),
-          const SizedBox(height: 10),
-          CalculatorReferencePanel(
-            title: 'PROJECT VARIABLES',
-            child: projectVariables,
-          ),
-        ],
-        const SizedBox(height: 10),
-        liveSummary,
-      ],
-    );
-  }
-
-  Widget _buildDetailColumns() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 5,
-          child: CalculatorReferencePanel(
-            title: 'MEMBER SCHEDULE',
-            child: memberSchedule,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 3,
-          child: CalculatorReferencePanel(
-            title: 'COST MATRIX RESULTS',
-            child: itemVariables,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 3,
-          child: CalculatorReferencePanel(
-            title: 'PROJECT VARIABLES',
-            child: projectVariables,
-          ),
+        CalculatorReferencePanel(
+          title: 'MEMBER SCHEDULE',
+          child: memberSchedule,
         ),
       ],
     );

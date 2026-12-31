@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/project_summary_provider.dart';
@@ -520,7 +521,7 @@ class _ContactsTile extends StatelessWidget {
                       if (isEmail) {
                         // Email chip (blue)
                         return [
-                          Tooltip(
+                          SafeTooltip(
                             message: 'Open in Outlook',
                             child: InkWell(
                               onTap: () => _launch(context, c),
@@ -570,7 +571,7 @@ class _ContactsTile extends StatelessWidget {
                         // Phone number - show TWO chips: WhatsApp (green) + Dial (black)
                         return [
                           // WhatsApp chip (green)
-                          Tooltip(
+                          SafeTooltip(
                             message: 'Open in WhatsApp',
                             child: InkWell(
                               onTap: () => _launch(context, c),
@@ -618,7 +619,7 @@ class _ContactsTile extends StatelessWidget {
                             ),
                           ),
                           // Dial chip (black)
-                          Tooltip(
+                          SafeTooltip(
                             message: 'Dial in WebX',
                             child: InkWell(
                               onTap: () => _launchDial(context, c),

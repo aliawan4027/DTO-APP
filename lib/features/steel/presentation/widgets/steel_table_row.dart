@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -7,6 +8,7 @@ import '../../../../core/providers/steel_providers.dart';
 import '../../../../core/utils/fraction_parser.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../domain/steel/steel_row.dart';
+import '../../../../domain/steel/steel_rates.dart';
 import '../../../../domain/steel/steel_section.dart';
 import '../../../../domain/steel/steel_calculator.dart';
 import '../../../../domain/steel/calculated_row.dart';
@@ -58,6 +60,7 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
       SteelRow.qty,
       SteelRow.unitLength,
       SteelRow.comments,
+      SteelRow.summaryGroup,
     ];
     _initControllers();
     _initFocusNodes();
@@ -85,6 +88,9 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
       ),
       SteelRow.comments: TextEditingController(
         text: widget.row.inputs[SteelRow.comments] ?? '',
+      ),
+      SteelRow.summaryGroup: TextEditingController(
+        text: widget.row.inputs[SteelRow.summaryGroup] ?? '',
       ),
     };
   }
@@ -187,32 +193,24 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
   Widget build(BuildContext context) {
     final sectionsAsync = ref.watch(steelSectionsProvider);
     final ratesAsync = ref.watch(steelRatesProvider(widget.projectKey));
-
-    return sectionsAsync.when(
-      data: (sections) => ratesAsync.when(
-        data: (rates) {
-          final sectionName = widget.row.inputs[SteelRow.steelSection] ?? '';
-          final section = sections.cast<SteelSection?>().firstWhere(
-            (s) => s?.designation == sectionName,
-            orElse: () => null,
-          );
-
-          // Calculate with project-specific rates
-          final calculated = SteelCalculator.calculate(
-            inputs: widget.row.inputs,
-            section: section,
-            rates: rates,
-            projectRates: widget.projectRates,
-          );
-
-          return _buildTableRow(context, sections, calculated);
-        },
-        loading: () => _buildLoadingRow(),
-        error: (e, st) => _buildErrorRow(e),
-      ),
-      loading: () => _buildLoadingRow(),
-      error: (e, st) => _buildErrorRow(e),
+    // Keep the editable row mounted while Firestore/local rates refresh. Using
+    // the last available values (or safe defaults on first load) avoids the
+    // loading spinner replacing the entire row during provider reloads.
+    final sections = sectionsAsync.valueOrNull ?? const <SteelSection>[];
+    final rates = ratesAsync.valueOrNull ?? const SteelRates();
+    final sectionName = widget.row.inputs[SteelRow.steelSection] ?? '';
+    final section = sections.cast<SteelSection?>().firstWhere(
+      (s) => s?.designation == sectionName,
+      orElse: () => null,
     );
+
+    final calculated = SteelCalculator.calculate(
+      inputs: widget.row.inputs,
+      section: section,
+      rates: rates,
+      projectRates: widget.projectRates,
+    );
+    return _buildTableRow(context, sections, calculated);
   }
 
   Widget _buildTableRow(
@@ -315,6 +313,7 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
           isNumber: true,
         ),
         _buildTextField('Comments', SteelRow.comments, width: 200),
+        _buildTextField('Summary group', SteelRow.summaryGroup, width: 150),
       ],
     );
   }
@@ -775,7 +774,7 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
               DataRow(
                 cells: columns.map((col) {
                   return DataCell(
-                    Tooltip(
+                    SafeTooltip(
                       message: col.$2, // Show full value on hover
                       waitDuration: const Duration(milliseconds: 500),
                       child: SizedBox(
@@ -808,22 +807,6 @@ class _SteelTableRowState extends ConsumerState<SteelTableRow> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildLoadingRow() {
-    return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      padding: EdgeInsets.all(AppTheme.spacing16),
-      child: Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  Widget _buildErrorRow(Object error) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      padding: EdgeInsets.all(AppTheme.spacing16),
-      child: Text('Error: $error', style: TextStyle(color: AppColors.danger)),
     );
   }
 

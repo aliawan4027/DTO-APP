@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -46,7 +47,7 @@ class _ProjectCommentsDrawerState extends ConsumerState<ProjectCommentsDrawer> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
-    final user = ref.read(currentUserProvider).value;
+    final user = ref.read(effectiveCurrentUserProvider).value;
     if (user == null) return;
 
     setState(() => _sending = true);
@@ -258,7 +259,7 @@ class _ProjectCommentsDrawerState extends ConsumerState<ProjectCommentsDrawer> {
 
   Widget _buildUpdatesTab() {
     final key = _projectKey;
-    final user = ref.watch(currentUserProvider).value;
+    final user = ref.watch(effectiveCurrentUserProvider).value;
     final commentsAsync = ref.watch(projectCommentsProvider(key));
 
     return Column(
@@ -607,7 +608,7 @@ class _CommentBubble extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Tooltip(
+                SafeTooltip(
                   message: formatDateTime(time),
                   child: Text(
                     formatRelativeTime(time),

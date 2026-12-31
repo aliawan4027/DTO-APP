@@ -22,6 +22,7 @@ class PurlinCalculatorWidget extends ConsumerWidget {
   final VoidCallback? onMoveToNextBuilding;
   final String? currentBuilding;
   final double installRate; // Add install rate parameter
+  final double purlinFactor;
   final bool compactLayout;
 
   const PurlinCalculatorWidget({
@@ -37,6 +38,7 @@ class PurlinCalculatorWidget extends ConsumerWidget {
     this.onMoveToNextBuilding,
     this.currentBuilding,
     this.installRate = 10.0, // Default value
+    this.purlinFactor = 1.10,
     this.compactLayout = false,
   });
 
@@ -146,188 +148,183 @@ class PurlinCalculatorWidget extends ConsumerWidget {
     // Get project to access purlin calculation settings
     final projectsAsync = ref.watch(watchProjectsProvider);
 
-    return projectsAsync.when(
-      data: (projects) {
-        // Find current project by projectKey
-        final project = projects.cast<Project?>().firstWhere(
-          (p) => p?.projectKey == projectKey,
-          orElse: () => null,
-        );
+    // Keep the entry form mounted during project-stream reconnects. The route
+    // already carries the selected project key, so project-specific settings
+    // can safely use the widget defaults until the stream supplies a project.
+    final projects = projectsAsync.valueOrNull ?? const <Project>[];
+    final project = projects.cast<Project?>().firstWhere(
+      (p) => p?.projectKey == projectKey,
+      orElse: () => null,
+    );
 
-        // Extract project-specific settings if available
-        Map<String, double>? projectSettings;
-        if (project != null) {
-          projectSettings = {
-            'purlinFactor': 1.10, // 10% allowance
-            'installRate': installRate, // Use installRate from widget
-          };
-        }
+    // Extract project-specific settings if available
+    Map<String, double>? projectSettings;
+    if (project != null) {
+      projectSettings = {
+        'purlinFactor': project.purlinFactor ?? purlinFactor,
+        'installRate': installRate, // Use installRate from widget
+      };
+    }
 
-        return Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusCard),
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(AppTheme.spacing16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!compactLayout ||
-                    (project?.buildingLabels?.isNotEmpty ?? false))
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (!compactLayout)
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Purlin Calculator',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Enter take-off values below. Calculated fields update automatically.',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: AppColors.textSecondary),
-                              ),
-                            ],
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(AppTheme.spacing16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!compactLayout ||
+                (project?.buildingLabels?.isNotEmpty ?? false))
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (!compactLayout)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Purlin Calculator',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
-                        ),
-                      // Building selector and Move to Next button
-                      if (project != null &&
-                          project.buildingLabels != null &&
-                          project.buildingLabels!.isNotEmpty)
-                        Flexible(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                Text(
-                                  'Building:',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.labelMedium,
+                          SizedBox(height: 4),
+                          Text(
+                            'Enter take-off values below. Calculated fields update automatically.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  // Building selector and Move to Next button
+                  if (project != null &&
+                      project.buildingLabels != null &&
+                      project.buildingLabels!.isNotEmpty)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Text(
+                              'Building:',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            SizedBox(width: AppTheme.spacing8),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppTheme.spacing12,
+                                vertical: AppTheme.spacing8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryBlue.withValues(
+                                  alpha: 0.1,
                                 ),
-                                SizedBox(width: AppTheme.spacing8),
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: AppTheme.spacing12,
-                                    vertical: AppTheme.spacing8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryBlue.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.radiusInput,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.primaryBlue,
-                                    ),
-                                  ),
-                                  child: DropdownButton<String>(
-                                    value:
-                                        currentBuilding ??
-                                        project.buildingLabels!.first,
-                                    underline: SizedBox.shrink(),
-                                    isDense: true,
-                                    items: project.buildingLabels!.map((label) {
-                                      return DropdownMenuItem(
-                                        value: label,
-                                        child: Text(
-                                          label,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primaryBlue,
-                                          ),
-                                        ),
-                                      );
-                                    }).toList(),
-                                    onChanged: (value) {
-                                      if (value != null &&
-                                          onBuildingChanged != null) {
-                                        onBuildingChanged!(value);
-                                      }
-                                    },
-                                  ),
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.radiusInput,
                                 ),
-                                if (onMoveToNextBuilding != null) ...[
-                                  SizedBox(width: AppTheme.spacing8),
-                                  OutlinedButton.icon(
-                                    onPressed: onMoveToNextBuilding,
-                                    icon: Icon(Icons.arrow_forward, size: 16),
-                                    label: Text('Move to Next Building'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppColors.primaryBlue,
-                                      side: BorderSide(
+                                border: Border.all(
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                              child: DropdownButton<String>(
+                                value:
+                                    currentBuilding ??
+                                    project.buildingLabels!.first,
+                                underline: SizedBox.shrink(),
+                                isDense: true,
+                                items: project.buildingLabels!.map((label) {
+                                  return DropdownMenuItem(
+                                    value: label,
+                                    child: Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
                                         color: AppColors.primaryBlue,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ],
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  if (value != null &&
+                                      onBuildingChanged != null) {
+                                    onBuildingChanged!(value);
+                                  }
+                                },
+                              ),
                             ),
-                          ),
+                            if (onMoveToNextBuilding != null) ...[
+                              SizedBox(width: AppTheme.spacing8),
+                              OutlinedButton.icon(
+                                onPressed: onMoveToNextBuilding,
+                                icon: Icon(Icons.arrow_forward, size: 16),
+                                label: Text('Move to Next Building'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primaryBlue,
+                                  side: BorderSide(
+                                    color: AppColors.primaryBlue,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                    ],
+                      ),
+                    ),
+                ],
+              ),
+            if (!compactLayout ||
+                (project?.buildingLabels?.isNotEmpty ?? false))
+              SizedBox(height: AppTheme.spacing16),
+            // Rows
+            ...unsavedRows.asMap().entries.map((entry) {
+              final index = entry.key;
+              final row = entry.value;
+              return Padding(
+                padding: EdgeInsets.only(bottom: AppTheme.spacing12),
+                child: PurlinTableRow(
+                  key: ValueKey(row.id),
+                  row: row,
+                  index: index,
+                  projectKey: projectKey,
+                  onUpdate: (updatedRow) => onUpdateRow(index, updatedRow),
+                  onDelete: () => onDeleteRow(index),
+                  projectSettings: projectSettings,
+                ),
+              );
+            }),
+            SizedBox(height: AppTheme.spacing16),
+            // Action buttons
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onAddRow,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Row'),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: AppColors.primaryBlue),
+                    foregroundColor: AppColors.primaryBlue,
                   ),
-                if (!compactLayout ||
-                    (project?.buildingLabels?.isNotEmpty ?? false))
-                  SizedBox(height: AppTheme.spacing16),
-                // Rows
-                ...unsavedRows.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final row = entry.value;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: AppTheme.spacing12),
-                    child: PurlinTableRow(
-                      key: ValueKey(row.id),
-                      row: row,
-                      index: index,
-                      projectKey: projectKey,
-                      onUpdate: (updatedRow) => onUpdateRow(index, updatedRow),
-                      onDelete: () => onDeleteRow(index),
-                      projectSettings: projectSettings,
-                    ),
-                  );
-                }),
-                SizedBox(height: AppTheme.spacing16),
-                // Action buttons
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: onAddRow,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Row'),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: AppColors.primaryBlue),
-                        foregroundColor: AppColors.primaryBlue,
-                      ),
-                    ),
-                    SizedBox(width: AppTheme.spacing12),
-                    ElevatedButton.icon(
-                      onPressed: _hasValidRows()
-                          ? () => _onSaveEntry(context, ref)
-                          : null,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Save Entry'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
+                ),
+                SizedBox(width: AppTheme.spacing12),
+                ElevatedButton.icon(
+                  onPressed: _hasValidRows()
+                      ? () => _onSaveEntry(context, ref)
+                      : null,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save Entry'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryBlue,
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ],
             ),
-          ),
-        );
-      },
-      loading: () => const Card(child: CircularProgressIndicator()),
-      error: (e, st) => Card(child: Text('Error loading project: $e')),
+          ],
+        ),
+      ),
     );
   }
 }

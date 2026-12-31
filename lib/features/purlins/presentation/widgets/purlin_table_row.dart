@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pw_tender_application/core/widgets/safe_tooltip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -141,27 +142,23 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
   @override
   Widget build(BuildContext context) {
     final sectionsAsync = ref.watch(purlinSectionsProvider);
-
-    return sectionsAsync.when(
-      data: (sections) {
-        final sectionName = widget.row.inputs[PurlinRow.section] ?? '';
-        final section = sections.cast<PurlinSection?>().firstWhere(
-          (s) => s?.section == sectionName,
-          orElse: () => null,
-        );
-
-        // Calculate with project settings using purlin section data
-        final calculated = PurlinCalculator.calculateFromPurlinSection(
-          inputs: widget.row.inputs,
-          section: section,
-          projectSettings: widget.projectSettings,
-        );
-
-        return _buildFlatRow(context, sections, calculated);
-      },
-      loading: () => _buildLoadingRow(),
-      error: (e, st) => _buildErrorRow(e),
+    // Preserve the input row while the section catalogue reloads. A missing
+    // initial catalogue simply means calculated dimensions stay blank until
+    // its first value arrives.
+    final sections = sectionsAsync.valueOrNull ?? const <PurlinSection>[];
+    final sectionName = widget.row.inputs[PurlinRow.section] ?? '';
+    final section = sections.cast<PurlinSection?>().firstWhere(
+      (s) => s?.section == sectionName,
+      orElse: () => null,
     );
+
+    final calculated = PurlinCalculator.calculateFromPurlinSection(
+      inputs: widget.row.inputs,
+      section: section,
+      projectSettings: widget.projectSettings,
+    );
+
+    return _buildFlatRow(context, sections, calculated);
   }
 
   Widget _buildFlatRow(
@@ -230,17 +227,21 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _buildTextField('Drg', PurlinRow.drg, width: 80),
-                    _buildTextField('Rev', PurlinRow.rev, width: 60),
-                    _buildSectionDropdown(sections, width: 120),
-                    _buildTextField('Quantity', PurlinRow.qtyManual, width: 90),
+                    _buildTextField('Drg', PurlinRow.drg, width: 96),
+                    _buildTextField('Rev', PurlinRow.rev, width: 72),
+                    _buildSectionDropdown(sections, width: 170),
+                    _buildTextField(
+                      'Quantity',
+                      PurlinRow.qtyManual,
+                      width: 110,
+                    ),
                     _buildTextField(
                       'Spacing (m)',
                       PurlinRow.spacing,
-                      width: 100,
+                      width: 120,
                     ),
-                    _buildTextField('Span (m)', PurlinRow.span, width: 100),
-                    _buildTextField('Length (m)', PurlinRow.length, width: 100),
+                    _buildTextField('Span (m)', PurlinRow.span, width: 120),
+                    _buildTextField('Length (m)', PurlinRow.length, width: 120),
                   ],
                 ),
               ),
@@ -447,6 +448,13 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
       ),
     ];
 
+    double columnWidth(String label) => switch (label) {
+      'Supply Cost' => 128,
+      'Install' => 96,
+      'Total' => 108,
+      _ => 96,
+    };
+
     return Container(
       margin: EdgeInsets.only(left: 60, right: 12),
       decoration: BoxDecoration(
@@ -468,7 +476,7 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
             dataRowMinHeight: 40,
             dataRowMaxHeight: 40,
             horizontalMargin: 8,
-            columnSpacing: 8,
+            columnSpacing: 10,
             headingRowColor: WidgetStateProperty.all(AppColors.primaryBlue),
             dataRowColor: WidgetStateProperty.all(
               isDark ? const Color(0xFF1e3a52) : const Color(0xFFF0F8FF),
@@ -477,7 +485,7 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
             columns: columns.map((col) {
               return DataColumn(
                 label: SizedBox(
-                  width: 70,
+                  width: columnWidth(col.$1),
                   child: Container(
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: Text(
@@ -500,11 +508,11 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
               DataRow(
                 cells: columns.map((col) {
                   return DataCell(
-                    Tooltip(
+                    SafeTooltip(
                       message: col.$2,
                       waitDuration: const Duration(milliseconds: 500),
                       child: SizedBox(
-                        width: 70,
+                        width: columnWidth(col.$1),
                         child: Center(
                           child: Container(
                             padding: EdgeInsets.symmetric(vertical: 6),
@@ -530,20 +538,6 @@ class _PurlinTableRowState extends ConsumerState<PurlinTableRow> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildLoadingRow() {
-    return Padding(
-      padding: EdgeInsets.all(16),
-      child: Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  Widget _buildErrorRow(Object error) {
-    return Padding(
-      padding: EdgeInsets.all(16),
-      child: Text('Error: $error', style: TextStyle(color: AppColors.danger)),
     );
   }
 }

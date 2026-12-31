@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'summary_section_card.dart';
@@ -29,14 +28,6 @@ class _SummaryTableState extends State<SummaryTable> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
-  }
-
-  bool _numeric(int index) {
-    final label = widget.headers[index].toLowerCase();
-    return label.contains('qty') ||
-        label.contains('ton') ||
-        label.contains('rate') ||
-        label.contains('cost');
   }
 
   String _text(Widget widget) => widget is Text
@@ -78,37 +69,28 @@ class _SummaryTableState extends State<SummaryTable> {
                     : extra * .45 / math.max(1, headers.length - 1)),
         ];
         if (headers.length == 1) widths[0] = width;
-        Widget cell(
-          Widget child,
-          double size, {
-          required bool numeric,
-          bool divider = false,
-        }) => SizedBox(
-          width: size,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: divider
-                  ? Border(
-                      left: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: .55),
-                      ),
-                    )
-                  : null,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Align(
-                alignment: numeric
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
-                child: child,
+        Widget cell(Widget child, double size, {bool divider = false}) =>
+            SizedBox(
+              width: size,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: divider
+                      ? Border(
+                          left: BorderSide(
+                            color: colors.outlineVariant.withValues(alpha: .55),
+                          ),
+                        )
+                      : null,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Align(alignment: Alignment.center, child: child),
+                ),
               ),
-            ),
-          ),
-        );
+            );
         final headerStyle = TextStyle(
           color: Colors.white,
-          fontSize: 12,
+          fontSize: 10.5,
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
         );
@@ -125,7 +107,7 @@ class _SummaryTableState extends State<SummaryTable> {
                 children: [
                   if (widget.groupMarkets && headers.length == 7)
                     Container(
-                      height: 24,
+                      height: 20,
                       color: SummaryColors.steel,
                       child: Row(
                         children: [
@@ -133,19 +115,17 @@ class _SummaryTableState extends State<SummaryTable> {
                           cell(
                             Text('Local steel option', style: headerStyle),
                             widths[3] + widths[4],
-                            numeric: true,
                           ),
                           cell(
                             Text('Offshore steel option', style: headerStyle),
                             widths[5] + widths[6],
-                            numeric: true,
                             divider: true,
                           ),
                         ],
                       ),
                     ),
                   Container(
-                    height: 30,
+                    height: 24,
                     color: SummaryColors.steel,
                     child: Row(
                       children: [
@@ -153,7 +133,6 @@ class _SummaryTableState extends State<SummaryTable> {
                           cell(
                             Text(headers[i], style: headerStyle),
                             widths[i],
-                            numeric: _numeric(i),
                             divider: widget.groupMarkets && i == 5,
                           ),
                       ],
@@ -205,7 +184,6 @@ class _SummaryTableState extends State<SummaryTable> {
                                         )
                                       : row.cells[i].child,
                                   widths[i],
-                                  numeric: _numeric(i),
                                   divider: widget.groupMarkets && i == 5,
                                 ),
                             ],
@@ -267,7 +245,7 @@ class _SummaryTableRowState extends State<_SummaryTableRow> {
       onEnter: (_) => setState(() => hovering = true),
       onExit: (_) => setState(() => hovering = false),
       child: Container(
-        height: 32,
+        height: 26,
         decoration: BoxDecoration(
           color: widget.grand ? null : background,
           gradient: widget.grand ? SummaryColors.total : null,
@@ -289,7 +267,7 @@ class _SummaryTableRowState extends State<_SummaryTableRow> {
           child: DefaultTextStyle.merge(
             style: TextStyle(
               color: widget.grand ? Colors.white : colors.onSurface,
-              fontSize: 12,
+              fontSize: 10.5,
               fontWeight: widget.grand || widget.subtotal
                   ? FontWeight.w600
                   : FontWeight.w400,
